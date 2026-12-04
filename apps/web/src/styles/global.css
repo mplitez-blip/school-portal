@@ -459,13 +459,13 @@ main {
   padding-block: 0.25rem 1rem;
 }
 
-/* Wide Horizontal Resource Cards (small screenshot placed on the right) */
+/* Wide Horizontal Resource Cards (1-column list with small screenshot placed on the right) */
 .card-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  grid-template-columns: 1fr;
   gap: 0.9rem;
 }
 
@@ -605,10 +605,32 @@ main {
 
 .card-action {
   margin-block-start: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .card-action .btn {
   width: auto;
+}
+
+.admin-vanity-link {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.edit-file-current {
+  margin: 0.15rem 0 0.35rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 /* Small screenshot thumbnail placed on the right side of wide cards */

@@ -34,6 +34,7 @@ export type LinkPreview = z.infer<typeof LinkPreviewSchema>;
 
 export const ResourceSchema = z.object({
   id: z.string(),
+  slug: z.string().nullable().optional(),
   categoryId: z.string(),
   subcategoryId: z.string().nullable(),
   title: z.string(),

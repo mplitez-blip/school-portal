@@ -10,6 +10,7 @@ import {
 } from '@school-portal/shared';
 import { createAdminToken, hashPassword, verifyAdminToken, verifyPassword } from './auth';
 import {
+  allocateUniqueSlug,
   ensureDefaultAdmin,
   getPortalPayload,
   mapResourceRow,
@@ -218,22 +219,27 @@ app.get('/api/thumbnails/:id', async (c) => {
   return new Response(object.body, { status: 200, headers });
 });
 
-// Public file download streamed directly from Cloudflare R2
-app.get('/api/files/:id', async (c) => {
-  const id = c.req.param('id');
-  const row = await c.env.DB.prepare(
-    'SELECT id, file_key, file_name, mime_type FROM resources WHERE id = ? AND type = ?'
+async function serveFileDownload(env: Env, idOrSlug: string): Promise<Response> {
+  const key = idOrSlug.trim();
+  const row = await env.DB.prepare(
+    'SELECT id, file_key, file_name, mime_type FROM resources WHERE type = ? AND (slug = ? OR id = ?) LIMIT 1'
   )
-    .bind(id, 'file')
+    .bind('file', key, key)
     .first<Pick<ResourceRow, 'id' | 'file_key' | 'file_name' | 'mime_type'>>();
 
   if (!row || !row.file_key) {
-    return c.json({ error: 'File not found.' }, 404);
+    return new Response(JSON.stringify({ error: 'File not found.' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
-  const object = await c.env.FILES.get(row.file_key);
+  const object = await env.FILES.get(row.file_key);
   if (!object) {
-    return c.json({ error: 'File is missing from storage.' }, 404);
+    return new Response(JSON.stringify({ error: 'File is missing from storage.' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   const headers = new Headers();
@@ -254,6 +260,16 @@ app.get('/api/files/:id', async (c) => {
   );
 
   return new Response(object.body, { status: 200, headers });
+}
+
+// Public file download streamed directly from Cloudflare R2 (supports ID or vanity slug)
+app.get('/api/files/:id', async (c) => {
+  return serveFileDownload(c.env, c.req.param('id'));
+});
+
+// Clean vanity download route using the file's title slug (e.g. /download/school-form-1)
+app.get('/download/:slug', async (c) => {
+  return serveFileDownload(c.env, c.req.param('slug'));
 });
 
 // Admin authentication
@@ -512,8 +528,9 @@ app.post('/api/admin/resources', async (c) => {
     }
 
     const safeName = sanitizeFileName(file.name);
-    const fileKey = `resources/${id}/${safeName}`;
+    const fileKey = `resources/${id}/${crypto.randomUUID()}-${safeName}`;
     const mimeType = file.type || 'application/octet-stream';
+    const slug = await allocateUniqueSlug(c.env.DB, title, id);
 
     await c.env.FILES.put(fileKey, await file.arrayBuffer(), {
       httpMetadata: { contentType: mimeType },
@@ -522,11 +539,12 @@ app.post('/api/admin/resources', async (c) => {
 
     await c.env.DB.prepare(
       `INSERT INTO resources (
-        id, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type, is_pinned, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'file', NULL, ?, ?, ?, ?, ?, 0, ?, ?)`
+        id, slug, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type, is_pinned, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'file', NULL, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
       .bind(
         id,
+        slug,
         categoryId,
         subCheck.value,
         title,
@@ -646,17 +664,24 @@ app.patch('/api/admin/resources/:id', async (c) => {
   const nextUrl = existing.type === 'link' ? (parsed.data.url ?? existing.url) : null;
   const nextPinned = parsed.data.isPinned !== undefined ? (parsed.data.isPinned ? 1 : 0) : existing.is_pinned;
   const now = new Date().toISOString();
+  const nextSlug =
+    existing.type === 'file'
+      ? nextTitle !== existing.title || !existing.slug
+        ? await allocateUniqueSlug(c.env.DB, nextTitle, id)
+        : existing.slug
+      : existing.slug ?? null;
 
   const urlChanged = existing.type === 'link' && nextUrl && nextUrl !== existing.url;
   if (urlChanged) {
     const preview = await fetchLinkPreviewMetadata(nextUrl);
     await c.env.DB.prepare(
       `UPDATE resources
-       SET category_id = ?, subcategory_id = ?, title = ?, description = ?, url = ?, is_pinned = ?, updated_at = ?,
+       SET slug = ?, category_id = ?, subcategory_id = ?, title = ?, description = ?, url = ?, is_pinned = ?, updated_at = ?,
            preview_title = ?, preview_description = ?, preview_image = ?, preview_site_name = ?, preview_favicon = ?, preview_fetched_at = ?
        WHERE id = ?`
     )
       .bind(
+        nextSlug,
         nextCategoryId,
         nextSubcategoryId,
         nextTitle,
@@ -676,11 +701,72 @@ app.patch('/api/admin/resources/:id', async (c) => {
   } else {
     await c.env.DB.prepare(
       `UPDATE resources
-       SET category_id = ?, subcategory_id = ?, title = ?, description = ?, url = ?, is_pinned = ?, updated_at = ?
+       SET slug = ?, category_id = ?, subcategory_id = ?, title = ?, description = ?, url = ?, is_pinned = ?, updated_at = ?
        WHERE id = ?`
     )
-      .bind(nextCategoryId, nextSubcategoryId, nextTitle, nextDescription, nextUrl, nextPinned, now, id)
+      .bind(nextSlug, nextCategoryId, nextSubcategoryId, nextTitle, nextDescription, nextUrl, nextPinned, now, id)
       .run();
+  }
+
+  const updated = await c.env.DB.prepare('SELECT * FROM resources WHERE id = ?')
+    .bind(id)
+    .first<ResourceRow>();
+
+  return c.json({ resource: updated ? mapResourceRow(updated) : null });
+});
+
+// Admin: Replace the uploaded R2 file for an existing file resource (preserves vanity slug & metadata)
+app.post('/api/admin/resources/:id/file', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id, type, title, slug, file_key FROM resources WHERE id = ?')
+    .bind(id)
+    .first<Pick<ResourceRow, 'id' | 'type' | 'title' | 'slug' | 'file_key'>>();
+
+  if (!existing) {
+    return c.json({ error: 'Resource not found.' }, 404);
+  }
+  if (existing.type !== 'file') {
+    return c.json({ error: 'Only uploaded file resources can have their file replaced.' }, 400);
+  }
+
+  const contentType = c.req.header('Content-Type') || '';
+  if (!contentType.includes('multipart/form-data')) {
+    return c.json({ error: 'Please upload the replacement file as multipart/form-data.' }, 400);
+  }
+
+  const formData = await c.req.formData();
+  const rawFile = formData.get('file') as unknown;
+  const file = rawFile instanceof File ? rawFile : null;
+
+  if (!file || file.size === 0) {
+    return c.json({ error: 'Please choose a replacement file to upload.' }, 400);
+  }
+
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return c.json({ error: 'File is too large. Maximum upload size is 25 MB.' }, 400);
+  }
+
+  const safeName = sanitizeFileName(file.name);
+  const newFileKey = `resources/${id}/${crypto.randomUUID()}-${safeName}`;
+  const mimeType = file.type || 'application/octet-stream';
+  const nextSlug = existing.slug || (await allocateUniqueSlug(c.env.DB, existing.title, id));
+
+  await c.env.FILES.put(newFileKey, await file.arrayBuffer(), {
+    httpMetadata: { contentType: mimeType },
+    customMetadata: { originalName: safeName, resourceId: id },
+  });
+
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `UPDATE resources
+     SET slug = ?, file_key = ?, file_name = ?, file_size = ?, mime_type = ?, updated_at = ?
+     WHERE id = ?`
+  )
+    .bind(nextSlug, newFileKey, safeName, file.size, mimeType, now, id)
+    .run();
+
+  if (existing.file_key && existing.file_key !== newFileKey) {
+    await c.env.FILES.delete(existing.file_key).catch(() => undefined);
   }
 
   const updated = await c.env.DB.prepare('SELECT * FROM resources WHERE id = ?')

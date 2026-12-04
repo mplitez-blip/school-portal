@@ -160,7 +160,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
   <script>
     import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
-    import { fetchPortal, formatFileSize, getFileDownloadUrl, resolveApiAssetUrl } from '../lib/api';
+    import { fetchPortal, formatFileSize, getVanityDownloadUrl, resolveApiAssetUrl } from '../lib/api';
     import { initTabs } from '../lib/tabs';
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
@@ -212,7 +212,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         previewDialogMeta.textContent = [resource.fileName || '', sizeLabel ? `(${sizeLabel})` : '']
           .filter(Boolean)
           .join(' ');
-        previewDialogAction.href = getFileDownloadUrl(resource.id);
+        previewDialogAction.href = getVanityDownloadUrl(resource);
         previewDialogAction.setAttribute('download', resource.fileName || '');
         previewDialogAction.removeAttribute('target');
         previewDialogAction.removeAttribute('rel');
@@ -309,13 +309,38 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       link.className = 'btn btn-primary btn-sm';
 
       if (resource.type === 'file') {
-        link.href = getFileDownloadUrl(resource.id);
+        const downloadUrl = getVanityDownloadUrl(resource);
+        link.href = downloadUrl;
         link.setAttribute('download', resource.fileName || '');
         link.append(document.createTextNode('Download File '));
         const arrow = document.createElement('span');
         arrow.setAttribute('aria-hidden', 'true');
         arrow.textContent = '↓';
         link.append(arrow);
+
+        const srContext = document.createElement('span');
+        srContext.className = 'visually-hidden';
+        srContext.textContent = `: ${resource.title}`;
+        link.append(srContext);
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-secondary btn-sm';
+        copyBtn.textContent = 'Copy Link';
+        copyBtn.setAttribute('aria-label', `Copy download link for ${resource.title}`);
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(downloadUrl);
+            copyBtn.textContent = 'Copied ✓';
+            window.setTimeout(() => {
+              copyBtn.textContent = 'Copy Link';
+            }, 1800);
+          } catch {
+            window.prompt('Copy download link:', downloadUrl);
+          }
+        });
+
+        actionWrap.append(link, copyBtn);
       } else {
         link.href = resource.url || '#';
         link.target = '_blank';
@@ -325,14 +350,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         arrow.setAttribute('aria-hidden', 'true');
         arrow.textContent = '↗';
         link.append(arrow);
+
+        const srContext = document.createElement('span');
+        srContext.className = 'visually-hidden';
+        srContext.textContent = `: ${resource.title}`;
+        link.append(srContext);
+
+        actionWrap.append(link);
       }
 
-      const srContext = document.createElement('span');
-      srContext.className = 'visually-hidden';
-      srContext.textContent = `: ${resource.title}`;
-      link.append(srContext);
-
-      actionWrap.append(link);
       mainCol.append(actionWrap);
       li.append(mainCol);
 

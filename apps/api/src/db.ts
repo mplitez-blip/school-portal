@@ -49,6 +49,7 @@ interface SubcategoryRow {
 
 export interface ResourceRow {
   id: string;
+  slug?: string | null;
   category_id: string;
   subcategory_id: string | null;
   title: string;
@@ -70,6 +71,46 @@ export interface ResourceRow {
   preview_site_name?: string | null;
   preview_favicon?: string | null;
   preview_fetched_at?: string | null;
+}
+
+export function slugifyTitle(title: string): string {
+  const normalized = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+  return normalized || 'file';
+}
+
+export async function allocateUniqueSlug(
+  db: D1Database,
+  title: string,
+  excludeId?: string
+): Promise<string> {
+  const base = slugifyTitle(title);
+  let candidate = base;
+  let suffix = 2;
+
+  while (suffix < 200) {
+    const existing = excludeId
+      ? await db
+          .prepare('SELECT id FROM resources WHERE slug = ? AND id != ? LIMIT 1')
+          .bind(candidate, excludeId)
+          .first<{ id: string }>()
+      : await db
+          .prepare('SELECT id FROM resources WHERE slug = ? LIMIT 1')
+          .bind(candidate)
+          .first<{ id: string }>();
+
+    if (!existing) return candidate;
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+
+  return `${base}-${crypto.randomUUID().slice(0, 6)}`;
 }
 
 export interface UserRow {
@@ -94,6 +135,7 @@ export function mapResourceRow(row: ResourceRow): Resource {
 
   return {
     id: row.id,
+    slug: row.slug ?? null,
     categoryId: row.category_id,
     subcategoryId: row.subcategory_id ?? null,
     title: row.title,
@@ -141,7 +183,7 @@ export async function getPortalPayload(db: D1Database): Promise<PortalPayload> {
       .all<SubcategoryRow>(),
     db
       .prepare(
-        `SELECT id, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type,
+        `SELECT id, slug, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type,
                 thumbnail_key, thumbnail_mime_type, is_pinned, sort_order, updated_at,
                 preview_title, preview_description, preview_image, preview_site_name, preview_favicon, preview_fetched_at
          FROM resources
@@ -149,6 +191,16 @@ export async function getPortalPayload(db: D1Database): Promise<PortalPayload> {
       )
       .all<ResourceRow>(),
   ]);
+
+  const rawResources = resourcesRes.results || [];
+  // Backfill vanity slugs for any existing uploaded files created prior to migration 0006
+  for (const row of rawResources) {
+    if (row.type === 'file' && !row.slug) {
+      const assigned = await allocateUniqueSlug(db, row.title, row.id);
+      await db.prepare('UPDATE resources SET slug = ? WHERE id = ?').bind(assigned, row.id).run();
+      row.slug = assigned;
+    }
+  }
 
   const settings: SchoolSettings = mapSettingsRow(settingsRow);
 
@@ -169,7 +221,7 @@ export async function getPortalPayload(db: D1Database): Promise<PortalPayload> {
     sortOrder: row.sort_order,
   }));
 
-  const resources: Resource[] = (resourcesRes.results || []).map(mapResourceRow);
+  const resources: Resource[] = rawResources.map(mapResourceRow);
 
   return { settings, categories, subcategories, resources };
 }

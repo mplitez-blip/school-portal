@@ -32,6 +32,19 @@ export function getFileDownloadUrl(resourceId: string): string {
   return `${API_URL}/api/files/${encodeURIComponent(resourceId)}`;
 }
 
+export function getVanityDownloadUrl(resource: Pick<Resource, 'id' | 'slug'>): string {
+  if (!resource.slug) return getFileDownloadUrl(resource.id);
+  const encodedSlug = encodeURIComponent(resource.slug);
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1'
+  ) {
+    return `${window.location.origin}/download/${encodedSlug}`;
+  }
+  return `${API_URL}/download/${encodedSlug}`;
+}
+
 export function resolveApiAssetUrl(pathOrUrl: string | null | undefined): string | null {
   if (!pathOrUrl) return null;
   if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) return pathOrUrl;
@@ -217,6 +230,24 @@ export async function deleteResource(token: string, id: string): Promise<void> {
     },
   });
   if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function replaceResourceFile(
+  token: string,
+  id: string,
+  file: File
+): Promise<{ resource: Resource }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch(`${API_URL}/api/admin/resources/${encodeURIComponent(id)}/file`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { resource: Resource };
 }
 
 export async function uploadResourceThumbnail(

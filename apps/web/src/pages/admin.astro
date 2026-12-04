@@ -594,6 +594,36 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
       </div>
 
+      <div id="edit-file-group" class="field" hidden>
+        <label for="edit-file">Replace Uploaded File (Optional)</label>
+        <span id="edit-file-hint" class="hint">Upload a new file (up to 25 MB) to replace the current one while keeping the same download link.</span>
+        <p id="edit-current-file-meta" class="edit-file-current"></p>
+        <div id="edit-file-dropzone" class="file-dropzone file-dropzone-compact">
+          <input
+            id="edit-file"
+            name="editFile"
+            type="file"
+            class="file-input-sr"
+            aria-describedby="edit-file-hint"
+            data-error="edit-file-error"
+          />
+          <div class="dropzone-body">
+            <p id="edit-file-prompt" class="dropzone-title">
+              <strong>Drag and drop a replacement file</strong>, or click to browse
+            </p>
+            <p id="edit-file-status" class="dropzone-meta" role="status" aria-live="polite">
+              Leave empty to keep the existing file
+            </p>
+          </div>
+          <button id="edit-file-clear-btn" type="button" class="btn btn-secondary btn-sm dropzone-clear" hidden>
+            Keep existing file
+          </button>
+        </div>
+        <div id="edit-file-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> <span id="edit-file-error-text">File is too large. Maximum upload size is 25 MB.</span>
+        </div>
+      </div>
+
       <div class="field">
         <label for="edit-thumb">Preview Screenshot (Optional)</label>
         <span id="edit-thumb-hint" class="hint">Upload or replace with a PNG or JPG screenshot (max 5 MB).</span>
@@ -672,6 +702,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       fetchPortal,
       formatFileSize,
       getSavedToken,
+      getVanityDownloadUrl,
+      replaceResourceFile,
       resolveApiAssetUrl,
       saveToken,
       updateResource,
@@ -777,6 +809,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const editDescInput = document.getElementById('edit-description') as HTMLInputElement;
     const editUrlGroup = document.getElementById('edit-url-group') as HTMLDivElement;
     const editUrlInput = document.getElementById('edit-url') as HTMLInputElement;
+    const editFileGroup = document.getElementById('edit-file-group') as HTMLDivElement;
+    const editCurrentFileMeta = document.getElementById('edit-current-file-meta') as HTMLParagraphElement;
+    const editFileDropzone = document.getElementById('edit-file-dropzone') as HTMLDivElement;
+    const editFileInput = document.getElementById('edit-file') as HTMLInputElement;
+    const editFilePrompt = document.getElementById('edit-file-prompt') as HTMLParagraphElement;
+    const editFileStatus = document.getElementById('edit-file-status') as HTMLParagraphElement;
+    const editFileClearBtn = document.getElementById('edit-file-clear-btn') as HTMLButtonElement;
+    const editFileErrorText = document.getElementById('edit-file-error-text') as HTMLSpanElement;
     const editThumbDropzone = document.getElementById('edit-thumb-dropzone') as HTMLDivElement;
     const editThumbInput = document.getElementById('edit-thumb') as HTMLInputElement;
     const editThumbPreview = document.getElementById('edit-thumb-preview') as HTMLImageElement;
@@ -1083,6 +1123,32 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
         const actions = document.createElement('div');
         actions.className = 'admin-item-actions';
+
+        if (res.type === 'file') {
+          const vanityUrl = getVanityDownloadUrl(res);
+          const vanityLine = document.createElement('p');
+          vanityLine.className = 'admin-vanity-link';
+          vanityLine.textContent = vanityUrl;
+          info.append(vanityLine);
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn btn-secondary btn-sm';
+          copyBtn.textContent = 'Copy Link';
+          copyBtn.setAttribute('aria-label', `Copy download link for ${res.title}`);
+          copyBtn.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(vanityUrl);
+              copyBtn.textContent = 'Copied ✓';
+              window.setTimeout(() => {
+                copyBtn.textContent = 'Copy Link';
+              }, 1800);
+            } catch {
+              window.prompt('Copy download link:', vanityUrl);
+            }
+          });
+          actions.append(copyBtn);
+        }
 
         const pinBtn = document.createElement('button');
         pinBtn.type = 'button';
@@ -1558,6 +1624,101 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     addThumbPicker.sync();
 
+    let editFileDragDepth = 0;
+
+    function setDefaultEditFilePrompt(): void {
+      const strong = document.createElement('strong');
+      strong.textContent = 'Drag and drop a replacement file';
+      editFilePrompt.replaceChildren(strong, document.createTextNode(', or click to browse'));
+    }
+
+    function syncEditFileDropzoneUI(): void {
+      const file = editFileInput.files?.[0];
+      if (!file) {
+        editFileInput.setCustomValidity('');
+        editFileErrorText.textContent = 'File is too large. Maximum upload size is 25 MB.';
+        editFileDropzone.classList.remove('has-file');
+        setDefaultEditFilePrompt();
+        editFileStatus.textContent = 'Leave empty to keep the existing file';
+        editFileClearBtn.hidden = true;
+        return;
+      }
+
+      if (file.size > MAX_UPLOAD_BYTES) {
+        const msg = 'File is too large. Maximum upload size is 25 MB.';
+        editFileInput.setCustomValidity(msg);
+        editFileErrorText.textContent = msg;
+      } else {
+        editFileInput.setCustomValidity('');
+        editFileErrorText.textContent = 'File is too large. Maximum upload size is 25 MB.';
+      }
+
+      editFileInput.dispatchEvent(new Event('input', { bubbles: true }));
+      editFileDropzone.classList.add('has-file');
+      editFilePrompt.textContent = `Replacement selected: ${file.name}`;
+      const sizeLabel = formatFileSize(file.size);
+      editFileStatus.textContent = sizeLabel
+        ? `${sizeLabel} — click "Save Changes" to replace`
+        : 'Ready to replace on save';
+      editFileClearBtn.hidden = false;
+    }
+
+    editFileDropzone.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('#edit-file-clear-btn') || target === editFileInput) return;
+      editFileInput.click();
+    });
+
+    editFileDropzone.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      editFileDragDepth += 1;
+      editFileDropzone.classList.add('is-dragover');
+      editFilePrompt.textContent = 'Drop your replacement file here';
+    });
+
+    editFileDropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      editFileDropzone.classList.add('is-dragover');
+    });
+
+    editFileDropzone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      editFileDragDepth = Math.max(0, editFileDragDepth - 1);
+      if (editFileDragDepth === 0) {
+        editFileDropzone.classList.remove('is-dragover');
+        syncEditFileDropzoneUI();
+      }
+    });
+
+    editFileDropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      editFileDragDepth = 0;
+      editFileDropzone.classList.remove('is-dragover');
+      const dropped = e.dataTransfer?.files?.[0];
+      if (dropped) {
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(dropped);
+          editFileInput.files = dt.files;
+        } catch {
+          // Fallback if DataTransfer assignment is unavailable
+        }
+        editFileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        syncEditFileDropzoneUI();
+      }
+    });
+
+    editFileInput.addEventListener('change', syncEditFileDropzoneUI);
+
+    editFileClearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      editFileInput.value = '';
+      syncEditFileDropzoneUI();
+      editFileInput.focus();
+    });
+
     function openEditModal(res: Resource): void {
       editingResource = res;
       editError.hidden = true;
@@ -1584,6 +1745,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       editUrlInput.required = isLink;
       editUrlInput.value = res.url || '';
 
+      editFileGroup.hidden = isLink;
+      editFileInput.value = '';
+      syncEditFileDropzoneUI();
+      if (!isLink) {
+        const sizeLabel = formatFileSize(res.fileSize);
+        const fileLabel = sizeLabel ? `${res.fileName} (${sizeLabel})` : res.fileName || 'Uploaded file';
+        editCurrentFileMeta.textContent = `Current file: ${fileLabel} — Link: ${getVanityDownloadUrl(res)}`;
+      } else {
+        editCurrentFileMeta.textContent = '';
+      }
+
       editThumbInput.value = '';
       editExistingThumbUrl = resolveApiAssetUrl(res.thumbnailUrl);
       editRemoveThumbRequested = false;
@@ -1607,6 +1779,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       const selectedCat = editForm.querySelector<HTMLInputElement>('input[name="editCategoryId"]:checked');
       const selectedSub = editForm.querySelector<HTMLInputElement>('input[name="editSubcategoryId"]:checked');
+      const replacementFile = editingResource.type === 'file' ? editFileInput.files?.[0] || null : null;
       const newThumbFile = editThumbInput.files?.[0] || null;
       editSaveBtn.disabled = true;
       editError.hidden = true;
@@ -1621,16 +1794,25 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           isPinned: editPinnedInput.checked,
         });
 
+        if (replacementFile) {
+          await replaceResourceFile(authToken, editingResource.id, replacementFile);
+        }
+
         if (newThumbFile) {
           await uploadResourceThumbnail(authToken, editingResource.id, newThumbFile);
         } else if (editRemoveThumbRequested && editExistingThumbUrl) {
           await deleteResourceThumbnail(authToken, editingResource.id);
         }
 
+        editFileInput.value = '';
         editThumbInput.value = '';
         editDialog.close();
         await loadDashboardData();
-        showStatus(listStatus, 'Changes saved.', 'success');
+        showStatus(
+          listStatus,
+          replacementFile ? 'Changes saved and file replaced.' : 'Changes saved.',
+          'success'
+        );
       } catch (err) {
         showStatus(editError, err instanceof Error ? err.message : 'Could not save changes.', 'error');
       } finally {
