@@ -459,29 +459,39 @@ main {
   padding-block: 0.25rem 1rem;
 }
 
-/* Resource Cards */
+/* Wide Horizontal Resource Cards (small screenshot placed on the right) */
 .card-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+  gap: 0.9rem;
 }
 
 .resource-card {
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 1.25rem;
+  padding: 1rem 1.15rem;
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   box-shadow: var(--shadow-sm);
 }
 
 .resource-card.is-pinned {
   border-color: var(--pinned-border);
+}
+
+.card-main {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
 .card-badges {
@@ -598,7 +608,106 @@ main {
 }
 
 .card-action .btn {
+  width: auto;
+}
+
+/* Small screenshot thumbnail placed on the right side of wide cards */
+.card-thumb-btn {
+  position: relative;
+  flex: none;
+  width: 136px;
+  height: 104px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-subtle);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-thumb-btn:hover,
+.card-thumb-btn:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.card-thumb-img {
   width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.card-thumb-zoom {
+  position: absolute;
+  inset-block-end: 0.3rem;
+  inset-inline-end: 0.3rem;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgb(15 23 42 / 0.78);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.preview-modal-screenshot {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 72dvh;
+  margin-inline: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Admin screenshot picker preview & list thumbnail */
+.thumb-dropzone-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  pointer-events: none;
+}
+
+.admin-thumb-preview {
+  width: 84px;
+  height: 64px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 6px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  flex: none;
+}
+
+.admin-item-thumb {
+  width: 64px;
+  height: 48px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 6px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-subtle);
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .resource-card {
+    gap: 0.75rem;
+    padding: 0.9rem;
+  }
+
+  .card-thumb-btn {
+    width: 96px;
+    height: 76px;
+  }
 }
 
 /* Inline File Previews inside Resource Cards (PDF, DOCX, XLSX, XLSM) */

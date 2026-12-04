@@ -184,6 +184,40 @@ app.get('/api/link-preview/:id', async (c) => {
   return c.json({ preview });
 });
 
+// Public resource screenshot thumbnail streamed directly from Cloudflare R2
+app.get('/api/thumbnails/:id', async (c) => {
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare('SELECT thumbnail_key, thumbnail_mime_type FROM resources WHERE id = ?')
+    .bind(id)
+    .first<Pick<ResourceRow, 'thumbnail_key' | 'thumbnail_mime_type'>>();
+
+  if (!row || !row.thumbnail_key) {
+    return c.json({ error: 'Thumbnail not found.' }, 404);
+  }
+
+  const object = await c.env.FILES.get(row.thumbnail_key);
+  if (!object) {
+    return c.json({ error: 'Thumbnail file is missing from storage.' }, 404);
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set('etag', object.httpEtag);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set(
+    'Content-Type',
+    row.thumbnail_mime_type && row.thumbnail_mime_type in ALLOWED_LOGO_TYPES
+      ? row.thumbnail_mime_type
+      : 'image/png'
+  );
+  headers.set(
+    'Cache-Control',
+    c.req.query('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
+  );
+
+  return new Response(object.body, { status: 200, headers });
+});
+
 // Public file download streamed directly from Cloudflare R2
 app.get('/api/files/:id', async (c) => {
   const id = c.req.param('id');
@@ -656,19 +690,109 @@ app.patch('/api/admin/resources/:id', async (c) => {
   return c.json({ resource: updated ? mapResourceRow(updated) : null });
 });
 
-// Admin: Delete resource (and remove object from R2 if it is an uploaded file)
+// Admin: Upload or replace manual screenshot thumbnail (PNG/JPG/WebP) for a resource
+app.post('/api/admin/resources/:id/thumbnail', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id, thumbnail_key FROM resources WHERE id = ?')
+    .bind(id)
+    .first<Pick<ResourceRow, 'id' | 'thumbnail_key'>>();
+
+  if (!existing) {
+    return c.json({ error: 'Resource not found.' }, 404);
+  }
+
+  const contentType = c.req.header('Content-Type') || '';
+  if (!contentType.includes('multipart/form-data')) {
+    return c.json({ error: 'Please upload the screenshot as multipart/form-data.' }, 400);
+  }
+
+  const formData = await c.req.formData();
+  const rawFile = formData.get('thumbnail') as unknown;
+  const file = rawFile instanceof File ? rawFile : null;
+
+  if (!file || file.size === 0) {
+    return c.json({ error: 'Please choose a PNG or JPG screenshot image.' }, 400);
+  }
+
+  if (file.size > MAX_LOGO_BYTES) {
+    return c.json({ error: 'Screenshot image is too large. Maximum size is 5 MB.' }, 400);
+  }
+
+  const mimeType = (file.type || '').toLowerCase();
+  const ext = ALLOWED_LOGO_TYPES[mimeType];
+  if (!ext) {
+    return c.json({ error: 'Unsupported image type. Please upload a PNG, JPG, or WebP screenshot.' }, 400);
+  }
+
+  const thumbKey = `thumbnails/${id}-${crypto.randomUUID()}.${ext}`;
+  await c.env.FILES.put(thumbKey, await file.arrayBuffer(), {
+    httpMetadata: { contentType: mimeType },
+    customMetadata: { originalName: sanitizeFileName(file.name), resourceId: id },
+  });
+
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    'UPDATE resources SET thumbnail_key = ?, thumbnail_mime_type = ?, updated_at = ? WHERE id = ?'
+  )
+    .bind(thumbKey, mimeType, now, id)
+    .run();
+
+  if (existing.thumbnail_key && existing.thumbnail_key !== thumbKey) {
+    await c.env.FILES.delete(existing.thumbnail_key).catch(() => undefined);
+  }
+
+  const updated = await c.env.DB.prepare('SELECT * FROM resources WHERE id = ?')
+    .bind(id)
+    .first<ResourceRow>();
+
+  return c.json({ resource: updated ? mapResourceRow(updated) : null });
+});
+
+// Admin: Remove manual screenshot thumbnail for a resource
+app.delete('/api/admin/resources/:id/thumbnail', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id, thumbnail_key FROM resources WHERE id = ?')
+    .bind(id)
+    .first<Pick<ResourceRow, 'id' | 'thumbnail_key'>>();
+
+  if (!existing) {
+    return c.json({ error: 'Resource not found.' }, 404);
+  }
+
+  if (existing.thumbnail_key) {
+    await c.env.FILES.delete(existing.thumbnail_key).catch(() => undefined);
+  }
+
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    'UPDATE resources SET thumbnail_key = NULL, thumbnail_mime_type = NULL, updated_at = ? WHERE id = ?'
+  )
+    .bind(now, id)
+    .run();
+
+  const updated = await c.env.DB.prepare('SELECT * FROM resources WHERE id = ?')
+    .bind(id)
+    .first<ResourceRow>();
+
+  return c.json({ resource: updated ? mapResourceRow(updated) : null });
+});
+
+// Admin: Delete resource (and remove object + screenshot from R2 if present)
 app.delete('/api/admin/resources/:id', async (c) => {
   const id = c.req.param('id');
-  const existing = await c.env.DB.prepare('SELECT id, type, file_key FROM resources WHERE id = ?')
+  const existing = await c.env.DB.prepare('SELECT id, type, file_key, thumbnail_key FROM resources WHERE id = ?')
     .bind(id)
-    .first<Pick<ResourceRow, 'id' | 'type' | 'file_key'>>();
+    .first<Pick<ResourceRow, 'id' | 'type' | 'file_key' | 'thumbnail_key'>>();
 
   if (!existing) {
     return c.json({ error: 'Resource not found.' }, 404);
   }
 
   if (existing.type === 'file' && existing.file_key) {
-    await c.env.FILES.delete(existing.file_key);
+    await c.env.FILES.delete(existing.file_key).catch(() => undefined);
+  }
+  if (existing.thumbnail_key) {
+    await c.env.FILES.delete(existing.thumbnail_key).catch(() => undefined);
   }
 
   await c.env.DB.prepare('DELETE FROM resources WHERE id = ?').bind(id).run();

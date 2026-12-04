@@ -219,6 +219,38 @@ export async function deleteResource(token: string, id: string): Promise<void> {
   if (!res.ok) throw new Error(await parseError(res));
 }
 
+export async function uploadResourceThumbnail(
+  token: string,
+  id: string,
+  file: File
+): Promise<{ resource: Resource }> {
+  const formData = new FormData();
+  formData.append('thumbnail', file);
+  const res = await fetch(`${API_URL}/api/admin/resources/${encodeURIComponent(id)}/thumbnail`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { resource: Resource };
+}
+
+export async function deleteResourceThumbnail(
+  token: string,
+  id: string
+): Promise<{ resource: Resource }> {
+  const res = await fetch(`${API_URL}/api/admin/resources/${encodeURIComponent(id)}/thumbnail`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { resource: Resource };
+}
+
 export function formatFileSize(bytes: number | null): string {
   if (!bytes || bytes <= 0) return '';
   if (bytes < 1024) return `${bytes} B`;

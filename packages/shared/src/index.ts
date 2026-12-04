@@ -43,6 +43,7 @@ export const ResourceSchema = z.object({
   fileName: z.string().nullable(),
   fileSize: z.number().int().nullable(),
   mimeType: z.string().nullable(),
+  thumbnailUrl: z.string().nullable().optional(),
   isPinned: z.boolean(),
   sortOrder: z.number().int(),
   updatedAt: z.string(),

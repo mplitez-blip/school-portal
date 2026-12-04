@@ -465,6 +465,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   </div>
 
                   <div class="field">
+                    <label for="res-thumb">Preview Screenshot (Optional)</label>
+                    <span id="res-thumb-hint" class="hint">Upload a PNG or JPG screenshot (max 5 MB). Shown small on the right side of the card.</span>
+                    <div id="add-thumb-dropzone" class="file-dropzone file-dropzone-compact">
+                      <input
+                        id="res-thumb"
+                        name="thumbnail"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        class="file-input-sr"
+                        aria-describedby="res-thumb-hint"
+                        data-error="res-thumb-error"
+                      />
+                      <div class="thumb-dropzone-inner">
+                        <img id="add-thumb-preview" class="admin-thumb-preview" width="84" height="64" alt="Selected screenshot preview" hidden />
+                        <div class="dropzone-body">
+                          <p id="add-thumb-prompt" class="dropzone-title">
+                            <strong>Drag and drop a PNG/JPG screenshot</strong>, or click to browse
+                          </p>
+                          <p id="add-thumb-status" class="dropzone-meta" role="status" aria-live="polite">
+                            Optional — click screenshot on card to enlarge
+                          </p>
+                        </div>
+                      </div>
+                      <button id="add-thumb-clear-btn" type="button" class="btn btn-secondary btn-sm dropzone-clear" hidden>
+                        Remove screenshot
+                      </button>
+                    </div>
+                    <div id="res-thumb-error" class="error-msg">
+                      <span role="img" aria-label="Error">❌</span> <span id="res-thumb-error-text">Please choose a PNG or JPG image up to 5 MB.</span>
+                    </div>
+                  </div>
+
+                  <div class="field">
                     <label class="choice-item" for="res-pinned">
                       <input id="res-pinned" name="isPinned" type="checkbox" />
                       <span>Pin to "Quick Access" at the top of the Teacher Portal</span>
@@ -562,6 +595,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
 
       <div class="field">
+        <label for="edit-thumb">Preview Screenshot (Optional)</label>
+        <span id="edit-thumb-hint" class="hint">Upload or replace with a PNG or JPG screenshot (max 5 MB).</span>
+        <div id="edit-thumb-dropzone" class="file-dropzone file-dropzone-compact">
+          <input
+            id="edit-thumb"
+            name="editThumbnail"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            class="file-input-sr"
+            aria-describedby="edit-thumb-hint"
+            data-error="edit-thumb-error"
+          />
+          <div class="thumb-dropzone-inner">
+            <img id="edit-thumb-preview" class="admin-thumb-preview" width="84" height="64" alt="Current screenshot preview" hidden />
+            <div class="dropzone-body">
+              <p id="edit-thumb-prompt" class="dropzone-title">
+                <strong>Drag and drop a PNG/JPG screenshot</strong>, or click to browse
+              </p>
+              <p id="edit-thumb-status" class="dropzone-meta" role="status" aria-live="polite">
+                No screenshot uploaded
+              </p>
+            </div>
+          </div>
+          <button id="edit-thumb-clear-btn" type="button" class="btn btn-danger-outline btn-sm dropzone-clear" hidden>
+            Remove screenshot
+          </button>
+        </div>
+        <div id="edit-thumb-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> <span id="edit-thumb-error-text">Please choose a PNG or JPG image up to 5 MB.</span>
+        </div>
+      </div>
+
+      <div class="field">
         <label class="choice-item" for="edit-pinned">
           <input id="edit-pinned" name="isPinned" type="checkbox" />
           <span>Pin to "Quick Access"</span>
@@ -601,6 +667,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       createFileResource,
       createLinkResource,
       deleteResource,
+      deleteResourceThumbnail,
       deleteSchoolLogo,
       fetchPortal,
       formatFileSize,
@@ -609,6 +676,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       saveToken,
       updateResource,
       updateSchoolSettings,
+      uploadResourceThumbnail,
       uploadSchoolLogo,
       verifyAdminSession,
     } from '../lib/api';
@@ -685,6 +753,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const fileDropzoneStatus = document.getElementById('file-dropzone-status') as HTMLParagraphElement;
     const fileClearBtn = document.getElementById('file-clear-btn') as HTMLButtonElement;
     const resFileErrorText = document.getElementById('res-file-error-text') as HTMLSpanElement;
+    const addThumbDropzone = document.getElementById('add-thumb-dropzone') as HTMLDivElement;
+    const addThumbInput = document.getElementById('res-thumb') as HTMLInputElement;
+    const addThumbPreview = document.getElementById('add-thumb-preview') as HTMLImageElement;
+    const addThumbPrompt = document.getElementById('add-thumb-prompt') as HTMLParagraphElement;
+    const addThumbStatus = document.getElementById('add-thumb-status') as HTMLParagraphElement;
+    const addThumbClearBtn = document.getElementById('add-thumb-clear-btn') as HTMLButtonElement;
+    const addThumbErrorText = document.getElementById('res-thumb-error-text') as HTMLSpanElement;
     const resPinnedInput = document.getElementById('res-pinned') as HTMLInputElement;
 
     // Existing list elements
@@ -702,6 +777,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const editDescInput = document.getElementById('edit-description') as HTMLInputElement;
     const editUrlGroup = document.getElementById('edit-url-group') as HTMLDivElement;
     const editUrlInput = document.getElementById('edit-url') as HTMLInputElement;
+    const editThumbDropzone = document.getElementById('edit-thumb-dropzone') as HTMLDivElement;
+    const editThumbInput = document.getElementById('edit-thumb') as HTMLInputElement;
+    const editThumbPreview = document.getElementById('edit-thumb-preview') as HTMLImageElement;
+    const editThumbPrompt = document.getElementById('edit-thumb-prompt') as HTMLParagraphElement;
+    const editThumbStatus = document.getElementById('edit-thumb-status') as HTMLParagraphElement;
+    const editThumbClearBtn = document.getElementById('edit-thumb-clear-btn') as HTMLButtonElement;
+    const editThumbErrorText = document.getElementById('edit-thumb-error-text') as HTMLSpanElement;
     const editPinnedInput = document.getElementById('edit-pinned') as HTMLInputElement;
     const editCancelBtn = document.getElementById('edit-cancel-btn') as HTMLButtonElement;
     const editSaveBtn = document.getElementById('edit-save-btn') as HTMLButtonElement;
@@ -1024,7 +1106,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         deleteBtn.addEventListener('click', () => openDeleteModal(res));
 
         actions.append(pinBtn, editBtn, deleteBtn);
-        li.append(info, actions);
+
+        const resolvedThumb = resolveApiAssetUrl(res.thumbnailUrl);
+        if (resolvedThumb) {
+          const thumb = document.createElement('img');
+          thumb.className = 'admin-item-thumb';
+          thumb.src = resolvedThumb;
+          thumb.alt = '';
+          thumb.width = 64;
+          thumb.height = 48;
+          thumb.loading = 'lazy';
+          thumb.decoding = 'async';
+          thumb.addEventListener('error', () => thumb.remove());
+          li.append(thumb, info, actions);
+        } else {
+          li.append(info, actions);
+        }
         return li;
       });
 
@@ -1271,6 +1368,196 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
     }
 
+    const ALLOWED_THUMB_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    let addThumbObjectUrl: string | null = null;
+    let editThumbObjectUrl: string | null = null;
+    let editExistingThumbUrl: string | null = null;
+    let editRemoveThumbRequested = false;
+
+    function createThumbPickerController(opts: {
+      dropzone: HTMLDivElement;
+      input: HTMLInputElement;
+      preview: HTMLImageElement;
+      prompt: HTMLParagraphElement;
+      status: HTMLParagraphElement;
+      clearBtn: HTMLButtonElement;
+      errorText: HTMLSpanElement;
+      emptyStatusText: string;
+      getExistingUrl: () => string | null;
+      getObjectUrl: () => string | null;
+      setObjectUrl: (url: string | null) => void;
+      onClearExisting?: () => void;
+    }) {
+      let dragDepth = 0;
+
+      const setDefaultPrompt = () => {
+        const strong = document.createElement('strong');
+        strong.textContent = 'Drag and drop a PNG/JPG screenshot';
+        opts.prompt.replaceChildren(strong, document.createTextNode(', or click to browse'));
+      };
+
+      const sync = () => {
+        const prevObj = opts.getObjectUrl();
+        if (prevObj) {
+          URL.revokeObjectURL(prevObj);
+          opts.setObjectUrl(null);
+        }
+
+        const file = opts.input.files?.[0];
+        if (!file) {
+          opts.input.setCustomValidity('');
+          opts.errorText.textContent = 'Please choose a PNG or JPG image up to 5 MB.';
+          opts.dropzone.classList.remove('has-file');
+          setDefaultPrompt();
+
+          const existing = opts.getExistingUrl();
+          if (existing) {
+            opts.preview.src = existing;
+            opts.preview.hidden = false;
+            opts.status.textContent = 'Current screenshot saved — drop a new PNG/JPG to replace';
+            opts.clearBtn.hidden = false;
+          } else {
+            opts.preview.removeAttribute('src');
+            opts.preview.hidden = true;
+            opts.status.textContent = opts.emptyStatusText;
+            opts.clearBtn.hidden = true;
+          }
+          return;
+        }
+
+        let errMsg = '';
+        if (!ALLOWED_THUMB_MIMES.has(file.type.toLowerCase())) {
+          errMsg = 'Unsupported file type. Please choose a PNG or JPG screenshot.';
+        } else if (file.size > MAX_LOGO_BYTES) {
+          errMsg = 'Screenshot image is too large. Maximum size is 5 MB.';
+        }
+
+        opts.input.setCustomValidity(errMsg);
+        opts.errorText.textContent = errMsg || 'Please choose a PNG or JPG image up to 5 MB.';
+        opts.input.dispatchEvent(new Event('input', { bubbles: true }));
+
+        opts.dropzone.classList.add('has-file');
+        opts.prompt.textContent = `Selected: ${file.name}`;
+        const sizeLabel = formatFileSize(file.size);
+        opts.status.textContent = sizeLabel ? `${sizeLabel} — ready to save` : 'Ready to save';
+        opts.clearBtn.hidden = false;
+
+        if (!errMsg) {
+          const objUrl = URL.createObjectURL(file);
+          opts.setObjectUrl(objUrl);
+          opts.preview.src = objUrl;
+          opts.preview.hidden = false;
+        } else {
+          opts.preview.hidden = true;
+        }
+      };
+
+      opts.dropzone.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button') || target === opts.input) return;
+        opts.input.click();
+      });
+
+      opts.dropzone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragDepth += 1;
+        opts.dropzone.classList.add('is-dragover');
+        opts.prompt.textContent = 'Drop your PNG or JPG screenshot here';
+      });
+
+      opts.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        opts.dropzone.classList.add('is-dragover');
+      });
+
+      opts.dropzone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          opts.dropzone.classList.remove('is-dragover');
+          sync();
+        }
+      });
+
+      opts.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        opts.dropzone.classList.remove('is-dragover');
+        const dropped = e.dataTransfer?.files?.[0];
+        if (dropped) {
+          try {
+            const dt = new DataTransfer();
+            dt.items.add(dropped);
+            opts.input.files = dt.files;
+          } catch {
+            // Fallback if DataTransfer assignment is unavailable
+          }
+          opts.input.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+          sync();
+        }
+      });
+
+      opts.input.addEventListener('change', sync);
+
+      opts.clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (opts.input.files?.[0]) {
+          opts.input.value = '';
+        } else if (opts.onClearExisting) {
+          opts.onClearExisting();
+        }
+        sync();
+        opts.input.focus();
+      });
+
+      return { sync };
+    }
+
+    const addThumbPicker = createThumbPickerController({
+      dropzone: addThumbDropzone,
+      input: addThumbInput,
+      preview: addThumbPreview,
+      prompt: addThumbPrompt,
+      status: addThumbStatus,
+      clearBtn: addThumbClearBtn,
+      errorText: addThumbErrorText,
+      emptyStatusText: 'Optional — click screenshot on card to enlarge',
+      getExistingUrl: () => null,
+      getObjectUrl: () => addThumbObjectUrl,
+      setObjectUrl: (u) => {
+        addThumbObjectUrl = u;
+      },
+    });
+
+    const editThumbPicker = createThumbPickerController({
+      dropzone: editThumbDropzone,
+      input: editThumbInput,
+      preview: editThumbPreview,
+      prompt: editThumbPrompt,
+      status: editThumbStatus,
+      clearBtn: editThumbClearBtn,
+      errorText: editThumbErrorText,
+      emptyStatusText: 'No screenshot uploaded',
+      getExistingUrl: () => (editRemoveThumbRequested ? null : editExistingThumbUrl),
+      getObjectUrl: () => editThumbObjectUrl,
+      setObjectUrl: (u) => {
+        editThumbObjectUrl = u;
+      },
+      onClearExisting: () => {
+        editRemoveThumbRequested = true;
+      },
+    });
+
+    editThumbInput.addEventListener('change', () => {
+      if (editThumbInput.files?.[0]) {
+        editRemoveThumbRequested = false;
+      }
+    });
+
+    addThumbPicker.sync();
+
     function openEditModal(res: Resource): void {
       editingResource = res;
       editError.hidden = true;
@@ -1297,6 +1584,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       editUrlInput.required = isLink;
       editUrlInput.value = res.url || '';
 
+      editThumbInput.value = '';
+      editExistingThumbUrl = resolveApiAssetUrl(res.thumbnailUrl);
+      editRemoveThumbRequested = false;
+      editThumbPicker.sync();
+
       editDialog.showModal();
     }
 
@@ -1315,6 +1607,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       const selectedCat = editForm.querySelector<HTMLInputElement>('input[name="editCategoryId"]:checked');
       const selectedSub = editForm.querySelector<HTMLInputElement>('input[name="editSubcategoryId"]:checked');
+      const newThumbFile = editThumbInput.files?.[0] || null;
       editSaveBtn.disabled = true;
       editError.hidden = true;
 
@@ -1327,6 +1620,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           url: editingResource.type === 'link' ? editUrlInput.value.trim() : undefined,
           isPinned: editPinnedInput.checked,
         });
+
+        if (newThumbFile) {
+          await uploadResourceThumbnail(authToken, editingResource.id, newThumbFile);
+        } else if (editRemoveThumbRequested && editExistingThumbUrl) {
+          await deleteResourceThumbnail(authToken, editingResource.id);
+        }
+
+        editThumbInput.value = '';
         editDialog.close();
         await loadDashboardData();
         showStatus(listStatus, 'Changes saved.', 'success');
@@ -1471,8 +1772,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         : null;
       const subcategoryId = selectedSub?.value || null;
 
+      const thumbFile = addThumbInput.files?.[0] || null;
       addBtn.disabled = true;
       try {
+        let createdResourceId: string | null = null;
         if (typeFileRadio.checked) {
           const file = resFileInput.files?.[0];
           if (!file) {
@@ -1488,9 +1791,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           formData.append('description', resDescInput.value.trim());
           formData.append('isPinned', String(resPinnedInput.checked));
           formData.append('file', file);
-          await createFileResource(authToken, formData);
+          const created = await createFileResource(authToken, formData);
+          createdResourceId = created.resource?.id || null;
         } else {
-          await createLinkResource(authToken, {
+          const created = await createLinkResource(authToken, {
             categoryId: selectedCat.value,
             subcategoryId,
             title: resTitleInput.value.trim(),
@@ -1498,11 +1802,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             url: resUrlInput.value.trim(),
             isPinned: resPinnedInput.checked,
           });
+          createdResourceId = created.resource?.id || null;
+        }
+
+        if (createdResourceId && thumbFile) {
+          await uploadResourceThumbnail(authToken, createdResourceId, thumbFile);
         }
 
         addForm.reset();
         syncResourceTypeFields();
         syncFileDropzoneUI();
+        addThumbPicker.sync();
         syncAddSubcategories(null);
         await loadDashboardData();
         showStatus(addStatus, 'Added! It is now visible on the Teacher Portal.', 'success');

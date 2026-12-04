@@ -59,6 +59,8 @@ export interface ResourceRow {
   file_name: string | null;
   file_size: number | null;
   mime_type: string | null;
+  thumbnail_key?: string | null;
+  thumbnail_mime_type?: string | null;
   is_pinned: number;
   sort_order: number;
   updated_at: string;
@@ -101,6 +103,9 @@ export function mapResourceRow(row: ResourceRow): Resource {
     fileName: row.file_name,
     fileSize: row.file_size,
     mimeType: row.mime_type,
+    thumbnailUrl: row.thumbnail_key
+      ? `/api/thumbnails/${encodeURIComponent(row.id)}?v=${encodeURIComponent(row.updated_at)}`
+      : null,
     isPinned: Boolean(row.is_pinned),
     sortOrder: row.sort_order,
     updatedAt: row.updated_at,
@@ -136,7 +141,8 @@ export async function getPortalPayload(db: D1Database): Promise<PortalPayload> {
       .all<SubcategoryRow>(),
     db
       .prepare(
-        `SELECT id, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type, is_pinned, sort_order, updated_at,
+        `SELECT id, category_id, subcategory_id, title, description, type, url, file_key, file_name, file_size, mime_type,
+                thumbnail_key, thumbnail_mime_type, is_pinned, sort_order, updated_at,
                 preview_title, preview_description, preview_image, preview_site_name, preview_favicon, preview_fetched_at
          FROM resources
          ORDER BY is_pinned DESC, sort_order ASC, updated_at DESC`

@@ -129,15 +129,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </section>
   </main>
 
-  <!-- Full File Preview Modal (<dialog closedby="any"> per modern-web-guidance: dialog) -->
+  <!-- Full Screenshot Lightbox Modal (<dialog closedby="any"> per modern-web-guidance: dialog) -->
   <dialog id="preview-dialog" class="preview-dialog" {...({ closedby: 'any' } as any)} aria-labelledby="preview-dialog-title">
     <div class="preview-dialog-header">
       <div class="preview-dialog-heading">
-        <h1 id="preview-dialog-title">File Preview</h1>
+        <h1 id="preview-dialog-title">Preview</h1>
         <p id="preview-dialog-meta" class="preview-dialog-meta"></p>
       </div>
       <div class="preview-dialog-controls">
-        <a id="preview-dialog-download" class="btn btn-primary btn-sm" href="#" download>
+        <a id="preview-dialog-action" class="btn btn-primary btn-sm" href="#">
           Download <span aria-hidden="true">↓</span>
         </a>
         <form method="dialog">
@@ -146,8 +146,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       </div>
     </div>
 
-    <div id="preview-dialog-toolbar" class="preview-dialog-toolbar" hidden></div>
-    <div id="preview-dialog-body" class="preview-dialog-body"></div>
+    <div id="preview-dialog-body" class="preview-dialog-body">
+      <img id="preview-dialog-img" class="preview-modal-screenshot" alt="" decoding="async" />
+    </div>
   </dialog>
 
   <footer class="site-footer">
@@ -160,13 +161,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <script>
     import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
     import { fetchPortal, formatFileSize, getFileDownloadUrl, resolveApiAssetUrl } from '../lib/api';
-    import {
-      createCardPreviewElement,
-      detectPreviewKind,
-      renderModalPreview,
-      type PreviewKind,
-    } from '../lib/file-preview';
-    import { createLinkPreviewElement } from '../lib/link-preview-card';
     import { initTabs } from '../lib/tabs';
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
@@ -189,9 +183,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const previewDialog = document.getElementById('preview-dialog') as HTMLDialogElement;
     const previewDialogTitle = document.getElementById('preview-dialog-title') as HTMLHeadingElement;
     const previewDialogMeta = document.getElementById('preview-dialog-meta') as HTMLParagraphElement;
-    const previewDialogDownload = document.getElementById('preview-dialog-download') as HTMLAnchorElement;
-    const previewDialogToolbar = document.getElementById('preview-dialog-toolbar') as HTMLDivElement;
-    const previewDialogBody = document.getElementById('preview-dialog-body') as HTMLDivElement;
+    const previewDialogAction = document.getElementById('preview-dialog-action') as HTMLAnchorElement;
+    const previewDialogImg = document.getElementById('preview-dialog-img') as HTMLImageElement;
 
     // Fallback for browsers without native <dialog closedby="any"> light-dismiss (e.g. Safari)
     if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -212,32 +205,30 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       previewDialog.returnValue = '';
     });
 
-    let activePreviewToken = 0;
-
-    function openPreviewModal(resource: Resource, kind: PreviewKind): void {
-      const token = ++activePreviewToken;
+    function openScreenshotModal(resource: Resource, resolvedThumbUrl: string): void {
       previewDialogTitle.textContent = resource.title;
-      const sizeLabel = formatFileSize(resource.fileSize);
-      previewDialogMeta.textContent = [
-        resource.fileName || '',
-        sizeLabel ? `(${sizeLabel})` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      previewDialogDownload.href = getFileDownloadUrl(resource.id);
-      previewDialogDownload.setAttribute('download', resource.fileName || '');
+      if (resource.type === 'file') {
+        const sizeLabel = formatFileSize(resource.fileSize);
+        previewDialogMeta.textContent = [resource.fileName || '', sizeLabel ? `(${sizeLabel})` : '']
+          .filter(Boolean)
+          .join(' ');
+        previewDialogAction.href = getFileDownloadUrl(resource.id);
+        previewDialogAction.setAttribute('download', resource.fileName || '');
+        previewDialogAction.removeAttribute('target');
+        previewDialogAction.removeAttribute('rel');
+        previewDialogAction.textContent = 'Download File ↓';
+      } else {
+        previewDialogMeta.textContent = resource.url || '';
+        previewDialogAction.href = resource.url || '#';
+        previewDialogAction.removeAttribute('download');
+        previewDialogAction.target = '_blank';
+        previewDialogAction.rel = 'noopener noreferrer';
+        previewDialogAction.textContent = 'Open Link ↗';
+      }
 
+      previewDialogImg.src = resolvedThumbUrl;
+      previewDialogImg.alt = `Preview screenshot of ${resource.title}`;
       previewDialog.showModal();
-      void renderModalPreview(previewDialogBody, previewDialogToolbar, resource, kind).catch((err) => {
-        if (token !== activePreviewToken) return;
-        const msg = document.createElement('p');
-        msg.className = 'preview-modal-state';
-        msg.textContent =
-          err instanceof Error
-            ? `Could not render preview (${err.message}). Use the Download button above instead.`
-            : 'Could not render preview. Use the Download button above instead.';
-        previewDialogBody.replaceChildren(msg);
-      });
     }
 
     const tabsController = initTabs(tabsContainer);
@@ -299,29 +290,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           ? 'Click below to download this file to your device.'
           : 'Click below to open this link in a new tab.');
 
-      li.append(badges, title, desc);
-
-      const previewKind = detectPreviewKind(resource);
-      if (previewKind) {
-        li.append(createCardPreviewElement(resource, previewKind, openPreviewModal));
-      } else if (resource.type === 'link') {
-        const linkPreviewEl = createLinkPreviewElement(resource);
-        if (linkPreviewEl) li.append(linkPreviewEl);
-      }
+      const mainCol = document.createElement('div');
+      mainCol.className = 'card-main';
+      mainCol.append(badges, title, desc);
 
       if (resource.type === 'file' && resource.fileName) {
         const meta = document.createElement('div');
         meta.className = 'card-meta';
         const sizeLabel = formatFileSize(resource.fileSize);
         meta.textContent = sizeLabel ? `${resource.fileName} (${sizeLabel})` : resource.fileName;
-        li.append(meta);
+        mainCol.append(meta);
       }
 
       const actionWrap = document.createElement('div');
       actionWrap.className = 'card-action';
 
       const link = document.createElement('a');
-      link.className = 'btn btn-primary';
+      link.className = 'btn btn-primary btn-sm';
 
       if (resource.type === 'file') {
         link.href = getFileDownloadUrl(resource.id);
@@ -348,7 +333,37 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       link.append(srContext);
 
       actionWrap.append(link);
-      li.append(actionWrap);
+      mainCol.append(actionWrap);
+      li.append(mainCol);
+
+      // Optional small manual PNG/JPG screenshot on the right side of the wide card
+      const resolvedThumb = resolveApiAssetUrl(resource.thumbnailUrl);
+      if (resolvedThumb) {
+        const thumbBtn = document.createElement('button');
+        thumbBtn.type = 'button';
+        thumbBtn.className = 'card-thumb-btn';
+        thumbBtn.setAttribute('aria-label', `Enlarge screenshot for ${resource.title}`);
+
+        const thumbImg = document.createElement('img');
+        thumbImg.className = 'card-thumb-img';
+        thumbImg.src = resolvedThumb;
+        thumbImg.alt = '';
+        thumbImg.width = 136;
+        thumbImg.height = 104;
+        thumbImg.loading = 'lazy';
+        thumbImg.decoding = 'async';
+        thumbImg.addEventListener('error', () => thumbBtn.remove());
+
+        const zoomChip = document.createElement('span');
+        zoomChip.className = 'card-thumb-zoom';
+        zoomChip.setAttribute('aria-hidden', 'true');
+        zoomChip.textContent = '⤢';
+
+        thumbBtn.append(thumbImg, zoomChip);
+        thumbBtn.addEventListener('click', () => openScreenshotModal(resource, resolvedThumb));
+        li.append(thumbBtn);
+      }
+
       return li;
     }
 
