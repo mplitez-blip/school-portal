@@ -100,7 +100,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div id="admin-tabs" class="tabs">
         <div class="tablist-wrap">
           <div class="tablist scroller" {...({ focusgroup: 'tablist nomemory' } as any)} aria-label="Admin sections">
-            <button type="button" id="tab-school" class="tab-btn" aria-selected="true" {...({ focusgroupstart: '' } as any)}>
+            <button type="button" id="tab-analytics" class="tab-btn" aria-selected="true" {...({ focusgroupstart: '' } as any)}>
+              Analytics
+            </button>
+            <button type="button" id="tab-school" class="tab-btn" aria-selected="false">
               School Settings
             </button>
             <button type="button" id="tab-resources" class="tab-btn" aria-selected="false">
@@ -113,8 +116,95 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
 
         <div class="tab-panels">
-          <!-- Tab 1: School Settings -->
-          <div role="tabpanel" aria-labelledby="tab-school" class="tab-panel">
+          <!-- Tab 1: Analytics -->
+          <div role="tabpanel" aria-labelledby="tab-analytics" class="tab-panel">
+            <div class="panel-inner">
+              <div class="analytics-header-bar">
+                <div>
+                  <h2 id="analytics-heading" class="analytics-page-title">Portal Analytics</h2>
+                  <p id="analytics-updated-label" class="panel-subtitle" style="margin-bottom: 0;">
+                    Live overview of teacher downloads, link visits, and storage.
+                  </p>
+                </div>
+                <button id="analytics-refresh-btn" type="button" class="btn btn-secondary btn-sm">
+                  Refresh Data
+                </button>
+              </div>
+
+              <div id="analytics-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+              <!-- KPI Summary Cards -->
+              <section class="kpi-grid" aria-label="Key metrics">
+                <article class="kpi-card">
+                  <span class="kpi-label">Total Accesses</span>
+                  <strong id="kpi-total-accesses" class="kpi-value">—</strong>
+                  <span id="kpi-total-accesses-sub" class="kpi-sub">Loading…</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Last 7 Days</span>
+                  <strong id="kpi-last7-accesses" class="kpi-value">—</strong>
+                  <span id="kpi-last7-accesses-sub" class="kpi-sub">Loading…</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Total Resources</span>
+                  <strong id="kpi-total-resources" class="kpi-value">—</strong>
+                  <span id="kpi-total-resources-sub" class="kpi-sub">Loading…</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Storage Used</span>
+                  <strong id="kpi-storage-used" class="kpi-value">—</strong>
+                  <span id="kpi-storage-used-sub" class="kpi-sub">Loading…</span>
+                </article>
+              </section>
+
+              <!-- Daily Activity Trend -->
+              <section class="panel-card chart-card" aria-labelledby="trend-chart-heading">
+                <div class="chart-card-header">
+                  <div>
+                    <h3 id="trend-chart-heading" class="chart-card-title">Daily Activity Trend</h3>
+                    <p class="panel-subtitle" style="margin-bottom: 0;">
+                      File downloads vs. external link visits per day (UTC).
+                    </p>
+                  </div>
+                  <div class="range-toggle" role="group" aria-label="Trend date range">
+                    <button id="range-14-btn" type="button" class="range-btn is-active" aria-pressed="true">14 Days</button>
+                    <button id="range-30-btn" type="button" class="range-btn" aria-pressed="false">30 Days</button>
+                  </div>
+                </div>
+                <div id="chart-daily-trend" class="chart-body"></div>
+              </section>
+
+              <!-- Top 10 & Category Breakdown -->
+              <div class="analytics-charts-grid">
+                <section class="panel-card chart-card" aria-labelledby="top-resources-heading">
+                  <div class="chart-card-header">
+                    <div>
+                      <h3 id="top-resources-heading" class="chart-card-title">Top 10 Most Accessed Resources</h3>
+                      <p class="panel-subtitle" style="margin-bottom: 0;">
+                        Most downloaded files and visited links.
+                      </p>
+                    </div>
+                  </div>
+                  <div id="chart-top-resources" class="chart-body"></div>
+                </section>
+
+                <section class="panel-card chart-card" aria-labelledby="category-chart-heading">
+                  <div class="chart-card-header">
+                    <div>
+                      <h3 id="category-chart-heading" class="chart-card-title">Accesses by Category</h3>
+                      <p class="panel-subtitle" style="margin-bottom: 0;">
+                        Usage share and subcategory breakdown.
+                      </p>
+                    </div>
+                  </div>
+                  <div id="chart-category-breakdown" class="chart-body"></div>
+                </section>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: School Settings -->
+          <div role="tabpanel" aria-labelledby="tab-school" class="tab-panel" hidden="until-found">
             <div class="panel-inner">
               <section class="panel-card">
                 <h2 id="school-info-heading">School Name &amp; Notice Banner</h2>
@@ -789,7 +879,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   </footer>
 
   <script>
-    import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
+    import type { AdminAnalytics, Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
     import {
       adminLogin,
       changeAdminPassword,
@@ -803,6 +893,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       deleteResourceThumbnail,
       deleteSchoolLogo,
       deleteSubcategory,
+      fetchAdminAnalytics,
       fetchPortal,
       formatFileSize,
       getSavedToken,
@@ -816,6 +907,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       uploadSchoolLogo,
       verifyAdminSession,
     } from '../lib/api';
+    import {
+      renderCategoryBreakdownChart,
+      renderDailyTrendChart,
+      renderTopResourcesChart,
+    } from '../lib/admin-charts';
     import { initAccessibleValidation } from '../lib/form-a11y';
     import { initTabs } from '../lib/tabs';
 
@@ -836,6 +932,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const loginPassword = document.getElementById('login-password') as HTMLInputElement;
     const toggleLoginPw = document.getElementById('toggle-login-password') as HTMLButtonElement;
     const loginSubmitBtn = document.getElementById('login-submit') as HTMLButtonElement;
+
+    // Analytics elements
+    const analyticsUpdatedLabel = document.getElementById('analytics-updated-label') as HTMLParagraphElement;
+    const analyticsRefreshBtn = document.getElementById('analytics-refresh-btn') as HTMLButtonElement;
+    const analyticsStatus = document.getElementById('analytics-status') as HTMLDivElement;
+    const kpiTotalAccesses = document.getElementById('kpi-total-accesses') as HTMLElement;
+    const kpiTotalAccessesSub = document.getElementById('kpi-total-accesses-sub') as HTMLSpanElement;
+    const kpiLast7Accesses = document.getElementById('kpi-last7-accesses') as HTMLElement;
+    const kpiLast7AccessesSub = document.getElementById('kpi-last7-accesses-sub') as HTMLSpanElement;
+    const kpiTotalResources = document.getElementById('kpi-total-resources') as HTMLElement;
+    const kpiTotalResourcesSub = document.getElementById('kpi-total-resources-sub') as HTMLSpanElement;
+    const kpiStorageUsed = document.getElementById('kpi-storage-used') as HTMLElement;
+    const kpiStorageUsedSub = document.getElementById('kpi-storage-used-sub') as HTMLSpanElement;
+    const range14Btn = document.getElementById('range-14-btn') as HTMLButtonElement;
+    const range30Btn = document.getElementById('range-30-btn') as HTMLButtonElement;
+    const chartDailyTrend = document.getElementById('chart-daily-trend') as HTMLDivElement;
+    const chartTopResources = document.getElementById('chart-top-resources') as HTMLDivElement;
+    const chartCategoryBreakdown = document.getElementById('chart-category-breakdown') as HTMLDivElement;
 
     // Settings elements
     const settingsForm = document.getElementById('settings-form') as HTMLFormElement;
@@ -963,6 +1077,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     let authToken: string | null = null;
     let portalData: PortalPayload | null = null;
+    let analyticsData: AdminAnalytics | null = null;
+    let trendRangeDays: 14 | 30 = 14;
     let editingResource: Resource | null = null;
     let pendingDelete: PendingDeleteTarget | null = null;
 
@@ -1729,8 +1845,111 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       adminCategoriesList.replaceChildren(...nodes);
     }
 
+    function formatStorageSummary(bytes: number): string {
+      if (!bytes || bytes <= 0) return '0 KB';
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
+    function renderAnalyticsDashboard(): void {
+      if (!portalData) return;
+
+      const resources = portalData.resources || [];
+      const categories = portalData.categories || [];
+      const subcategories = portalData.subcategories || [];
+
+      const summary = analyticsData?.summary ?? {
+        totalAccesses: resources.reduce((sum, r) => sum + (r.accessCount ?? 0), 0),
+        totalDownloads: resources
+          .filter((r) => r.type === 'file')
+          .reduce((sum, r) => sum + (r.accessCount ?? 0), 0),
+        totalLinkVisits: resources
+          .filter((r) => r.type === 'link')
+          .reduce((sum, r) => sum + (r.accessCount ?? 0), 0),
+        last7DaysAccesses: 0,
+        todayAccesses: 0,
+        totalResources: resources.length,
+        fileCount: resources.filter((r) => r.type === 'file').length,
+        linkCount: resources.filter((r) => r.type === 'link').length,
+        totalStorageBytes: resources
+          .filter((r) => r.type === 'file')
+          .reduce((sum, r) => sum + (r.fileSize ?? 0), 0),
+        zeroAccessCount: resources.filter((r) => (r.accessCount ?? 0) === 0).length,
+      };
+
+      kpiTotalAccesses.textContent = summary.totalAccesses.toLocaleString();
+      kpiTotalAccessesSub.textContent = `${summary.totalDownloads.toLocaleString()} downloads · ${summary.totalLinkVisits.toLocaleString()} link visits`;
+
+      kpiLast7Accesses.textContent = summary.last7DaysAccesses.toLocaleString();
+      kpiLast7AccessesSub.textContent = `${summary.todayAccesses.toLocaleString()} today (UTC)`;
+
+      kpiTotalResources.textContent = summary.totalResources.toLocaleString();
+      const unusedPart = summary.zeroAccessCount > 0 ? ` · ${summary.zeroAccessCount} unopened` : '';
+      kpiTotalResourcesSub.textContent = `${summary.fileCount} ${summary.fileCount === 1 ? 'file' : 'files'} · ${summary.linkCount} ${summary.linkCount === 1 ? 'link' : 'links'}${unusedPart}`;
+
+      kpiStorageUsed.textContent = formatStorageSummary(summary.totalStorageBytes);
+      kpiStorageUsedSub.textContent =
+        summary.fileCount > 0
+          ? `Across ${summary.fileCount} uploaded ${summary.fileCount === 1 ? 'file' : 'files'}`
+          : 'No files uploaded yet';
+
+      if (analyticsData?.generatedAt) {
+        const dt = new Date(analyticsData.generatedAt);
+        const timeStr = Number.isNaN(dt.getTime())
+          ? ''
+          : new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(dt);
+        analyticsUpdatedLabel.textContent = timeStr
+          ? `Live overview of teacher downloads, link visits, and storage · Updated ${timeStr}`
+          : 'Live overview of teacher downloads, link visits, and storage.';
+      }
+
+      renderDailyTrendChart(chartDailyTrend, analyticsData?.daily ?? [], trendRangeDays);
+      renderTopResourcesChart(chartTopResources, resources, categories);
+      renderCategoryBreakdownChart(chartCategoryBreakdown, categories, subcategories, resources);
+    }
+
+    function setTrendRange(days: 14 | 30): void {
+      trendRangeDays = days;
+      range14Btn.classList.toggle('is-active', days === 14);
+      range14Btn.setAttribute('aria-pressed', String(days === 14));
+      range30Btn.classList.toggle('is-active', days === 30);
+      range30Btn.setAttribute('aria-pressed', String(days === 30));
+      renderDailyTrendChart(chartDailyTrend, analyticsData?.daily ?? [], trendRangeDays);
+    }
+
+    range14Btn.addEventListener('click', () => setTrendRange(14));
+    range30Btn.addEventListener('click', () => setTrendRange(30));
+
+    analyticsRefreshBtn.addEventListener('click', async () => {
+      if (!authToken) return;
+      analyticsRefreshBtn.disabled = true;
+      analyticsRefreshBtn.textContent = 'Refreshing…';
+      analyticsStatus.hidden = true;
+      try {
+        await loadDashboardData();
+      } catch (err) {
+        showStatus(
+          analyticsStatus,
+          err instanceof Error ? err.message : 'Could not refresh analytics right now.',
+          'error'
+        );
+      } finally {
+        analyticsRefreshBtn.disabled = false;
+        analyticsRefreshBtn.textContent = 'Refresh Data';
+      }
+    });
+
     async function loadDashboardData(): Promise<void> {
-      portalData = await fetchPortal();
+      const [portal, analytics] = await Promise.all([
+        fetchPortal(),
+        authToken ? fetchAdminAnalytics(authToken, 30).catch(() => null) : Promise.resolve(null),
+      ]);
+      portalData = portal;
+      if (analytics) {
+        analyticsData = analytics;
+      }
+
       schoolNameInput.value = portalData.settings.schoolName;
       schoolTaglineInput.value = portalData.settings.tagline;
       schoolAnnouncementInput.value = portalData.settings.announcement;
@@ -1745,6 +1964,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       renderSubcatParentSelect();
       renderCategoriesManager();
       renderAdminList();
+      renderAnalyticsDashboard();
     }
 
     async function togglePin(res: Resource): Promise<void> {
@@ -2291,6 +2511,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     // Sign Out
     signOutBtn.addEventListener('click', () => {
       authToken = null;
+      analyticsData = null;
       clearToken();
       setSignedInUI(false);
       adminSubtitle.textContent = 'Manage school name, submission links, templates, and downloads';

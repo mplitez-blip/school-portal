@@ -130,3 +130,30 @@ export const CreateSubcategoryInputSchema = z.object({
   description: z.string().trim().max(200).optional().default(''),
 });
 export type CreateSubcategoryInput = z.infer<typeof CreateSubcategoryInputSchema>;
+
+export const DailyAccessPointSchema = z.object({
+  date: z.string(),
+  downloads: z.number().int().nonnegative(),
+  linkVisits: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+export type DailyAccessPoint = z.infer<typeof DailyAccessPointSchema>;
+
+export const AdminAnalyticsSchema = z.object({
+  days: z.number().int().positive(),
+  generatedAt: z.string(),
+  summary: z.object({
+    totalAccesses: z.number().int().nonnegative(),
+    totalDownloads: z.number().int().nonnegative(),
+    totalLinkVisits: z.number().int().nonnegative(),
+    last7DaysAccesses: z.number().int().nonnegative(),
+    todayAccesses: z.number().int().nonnegative(),
+    totalResources: z.number().int().nonnegative(),
+    fileCount: z.number().int().nonnegative(),
+    linkCount: z.number().int().nonnegative(),
+    totalStorageBytes: z.number().int().nonnegative(),
+    zeroAccessCount: z.number().int().nonnegative(),
+  }),
+  daily: z.array(DailyAccessPointSchema),
+});
+export type AdminAnalytics = z.infer<typeof AdminAnalyticsSchema>;

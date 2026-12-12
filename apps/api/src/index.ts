@@ -252,12 +252,17 @@ async function serveFileDownload(
 
   if (shouldTrackAccess) {
     const now = new Date().toISOString();
-    const bumpPromise = env.DB.prepare(
-      'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
-    )
-      .bind(now, row.id)
-      .run()
-      .catch(() => undefined);
+    const today = now.slice(0, 10);
+    const bumpPromise = env.DB.batch([
+      env.DB.prepare(
+        'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
+      ).bind(now, row.id),
+      env.DB.prepare(
+        `INSERT INTO resource_access_daily (resource_id, access_date, resource_type, access_count)
+         VALUES (?, ?, 'file', 1)
+         ON CONFLICT(resource_id, access_date) DO UPDATE SET access_count = access_count + 1`
+      ).bind(row.id, today),
+    ]).catch(() => undefined);
     if (executionCtx) {
       executionCtx.waitUntil(bumpPromise);
     } else {
@@ -288,16 +293,27 @@ async function serveFileDownload(
 // Public endpoint to record an external link open (used by Teacher Portal for Most Accessed ranking)
 app.post('/api/resources/:id/access', async (c) => {
   const id = c.req.param('id');
-  const now = new Date().toISOString();
-  const res = await c.env.DB.prepare(
-    'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
-  )
-    .bind(now, id)
-    .run();
+  const existing = await c.env.DB.prepare('SELECT id, type FROM resources WHERE id = ? LIMIT 1')
+    .bind(id)
+    .first<Pick<ResourceRow, 'id' | 'type'>>();
 
-  if (!res.meta.changes) {
+  if (!existing) {
     return c.json({ error: 'Resource not found.' }, 404);
   }
+
+  const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
+    ).bind(now, id),
+    c.env.DB.prepare(
+      `INSERT INTO resource_access_daily (resource_id, access_date, resource_type, access_count)
+       VALUES (?, ?, ?, 1)
+       ON CONFLICT(resource_id, access_date) DO UPDATE SET access_count = access_count + 1`
+    ).bind(id, today, existing.type),
+  ]);
+
   return c.json({ ok: true });
 });
 
@@ -414,6 +430,98 @@ app.post('/api/auth/change-password', async (c) => {
     .run();
 
   return c.json({ ok: true });
+});
+
+// Admin: Analytics summary & daily access trend
+app.get('/api/admin/analytics', async (c) => {
+  const rawDays = Number.parseInt(c.req.query('days') || '30', 10);
+  const days = Number.isFinite(rawDays) ? Math.min(Math.max(rawDays, 7), 90) : 30;
+
+  const now = new Date();
+  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const startUtc = new Date(todayUtc);
+  startUtc.setUTCDate(startUtc.getUTCDate() - (days - 1));
+  const startDateStr = startUtc.toISOString().slice(0, 10);
+
+  const [summaryRow, dailyRes] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT
+        COUNT(*) AS total_resources,
+        SUM(CASE WHEN type = 'file' THEN 1 ELSE 0 END) AS file_count,
+        SUM(CASE WHEN type = 'link' THEN 1 ELSE 0 END) AS link_count,
+        COALESCE(SUM(COALESCE(access_count, 0)), 0) AS total_accesses,
+        COALESCE(SUM(CASE WHEN type = 'file' THEN COALESCE(access_count, 0) ELSE 0 END), 0) AS total_downloads,
+        COALESCE(SUM(CASE WHEN type = 'link' THEN COALESCE(access_count, 0) ELSE 0 END), 0) AS total_link_visits,
+        COALESCE(SUM(CASE WHEN type = 'file' THEN COALESCE(file_size, 0) ELSE 0 END), 0) AS total_storage_bytes,
+        SUM(CASE WHEN COALESCE(access_count, 0) = 0 THEN 1 ELSE 0 END) AS zero_access_count
+       FROM resources`
+    ).first<{
+      total_resources: number | null;
+      file_count: number | null;
+      link_count: number | null;
+      total_accesses: number | null;
+      total_downloads: number | null;
+      total_link_visits: number | null;
+      total_storage_bytes: number | null;
+      zero_access_count: number | null;
+    }>(),
+    c.env.DB.prepare(
+      `SELECT
+        access_date,
+        COALESCE(SUM(CASE WHEN resource_type = 'file' THEN access_count ELSE 0 END), 0) AS downloads,
+        COALESCE(SUM(CASE WHEN resource_type = 'link' THEN access_count ELSE 0 END), 0) AS link_visits
+       FROM resource_access_daily
+       WHERE access_date >= ?
+       GROUP BY access_date
+       ORDER BY access_date ASC`
+    )
+      .bind(startDateStr)
+      .all<{ access_date: string; downloads: number | null; link_visits: number | null }>(),
+  ]);
+
+  const byDate = new Map<string, { downloads: number; linkVisits: number }>();
+  for (const row of dailyRes.results ?? []) {
+    byDate.set(row.access_date, {
+      downloads: Number(row.downloads ?? 0),
+      linkVisits: Number(row.link_visits ?? 0),
+    });
+  }
+
+  const daily: Array<{ date: string; downloads: number; linkVisits: number; total: number }> = [];
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(startUtc);
+    d.setUTCDate(startUtc.getUTCDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const counts = byDate.get(key) ?? { downloads: 0, linkVisits: 0 };
+    daily.push({
+      date: key,
+      downloads: counts.downloads,
+      linkVisits: counts.linkVisits,
+      total: counts.downloads + counts.linkVisits,
+    });
+  }
+
+  const last7 = daily.slice(-7);
+  const last7DaysAccesses = last7.reduce((sum, pt) => sum + pt.total, 0);
+  const todayAccesses = daily.length > 0 ? daily[daily.length - 1].total : 0;
+
+  return c.json({
+    days,
+    generatedAt: now.toISOString(),
+    summary: {
+      totalAccesses: Number(summaryRow?.total_accesses ?? 0),
+      totalDownloads: Number(summaryRow?.total_downloads ?? 0),
+      totalLinkVisits: Number(summaryRow?.total_link_visits ?? 0),
+      last7DaysAccesses,
+      todayAccesses,
+      totalResources: Number(summaryRow?.total_resources ?? 0),
+      fileCount: Number(summaryRow?.file_count ?? 0),
+      linkCount: Number(summaryRow?.link_count ?? 0),
+      totalStorageBytes: Number(summaryRow?.total_storage_bytes ?? 0),
+      zeroAccessCount: Number(summaryRow?.zero_access_count ?? 0),
+    },
+    daily,
+  });
 });
 
 // Admin: Update school name, tagline, announcement

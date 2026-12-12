@@ -1,4 +1,12 @@
-import type { Category, LinkPreview, PortalPayload, Resource, SchoolSettings, Subcategory } from '@school-portal/shared';
+import type {
+  AdminAnalytics,
+  Category,
+  LinkPreview,
+  PortalPayload,
+  Resource,
+  SchoolSettings,
+  Subcategory,
+} from '@school-portal/shared';
 
 export const API_URL = (import.meta.env.PUBLIC_API_URL || 'http://localhost:8787').replace(/\/+$/, '');
 
@@ -343,6 +351,17 @@ export async function deleteSubcategory(token: string, id: string): Promise<void
     },
   });
   if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function fetchAdminAnalytics(token: string, days = 30): Promise<AdminAnalytics> {
+  const res = await fetch(`${API_URL}/api/admin/analytics?days=${encodeURIComponent(String(days))}`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as AdminAnalytics;
 }
 
 export function formatFileSize(bytes: number | null): string {
