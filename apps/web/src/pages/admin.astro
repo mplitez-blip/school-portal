@@ -106,6 +106,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <button type="button" id="tab-resources" class="tab-btn" aria-selected="false">
               Links &amp; Files
             </button>
+            <button type="button" id="tab-categories" class="tab-btn" aria-selected="false">
+              Categories
+            </button>
           </div>
         </div>
 
@@ -518,6 +521,103 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               </section>
             </div>
           </div>
+
+          <!-- Tab 3: Categories & Subcategories -->
+          <div role="tabpanel" aria-labelledby="tab-categories" class="tab-panel" hidden="until-found">
+            <div class="panel-inner">
+              <section class="panel-card">
+                <h2 id="add-category-heading">Add Category</h2>
+                <p class="panel-subtitle">
+                  Create a new top-level category in the Teacher Portal sidebar.
+                </p>
+
+                <div id="category-form-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+                <form id="add-category-form" aria-labelledby="add-category-heading" method="POST">
+                  <div class="field">
+                    <label for="cat-name-input">Category Name <span aria-hidden="true">*</span></label>
+                    <span id="cat-name-hint" class="hint">2 to 60 characters (e.g. "Announcements", "Modules", "Forms").</span>
+                    <input
+                      id="cat-name-input"
+                      name="categoryName"
+                      type="text"
+                      class="input"
+                      minlength="2"
+                      maxlength="60"
+                      required
+                      aria-describedby="cat-name-hint"
+                      data-error="cat-name-error"
+                    />
+                    <div id="cat-name-error" class="error-msg">
+                      <span role="img" aria-label="Error">❌</span> Enter a category name of at least 2 characters.
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="cat-desc-input">Short Description (Optional)</label>
+                    <input id="cat-desc-input" name="categoryDescription" type="text" class="input" maxlength="200" />
+                  </div>
+
+                  <button id="add-category-btn" type="submit" class="btn btn-primary">
+                    Add Category
+                  </button>
+                </form>
+              </section>
+
+              <section class="panel-card">
+                <h2 id="add-subcategory-heading">Add Subcategory</h2>
+                <p class="panel-subtitle">
+                  Add a nested subcategory under any existing category (appears expanded in the sidebar).
+                </p>
+
+                <div id="subcategory-form-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+                <form id="add-subcategory-form" aria-labelledby="add-subcategory-heading" method="POST">
+                  <div class="field">
+                    <label for="subcat-parent-select">Parent Category <span aria-hidden="true">*</span></label>
+                    <select id="subcat-parent-select" name="parentCategoryId" class="select" required></select>
+                  </div>
+
+                  <div class="field">
+                    <label for="subcat-name-input">Subcategory Name <span aria-hidden="true">*</span></label>
+                    <span id="subcat-name-hint" class="hint">2 to 60 characters (e.g. "Quarter 1", "SF1–SF10", "HR Forms").</span>
+                    <input
+                      id="subcat-name-input"
+                      name="subcategoryName"
+                      type="text"
+                      class="input"
+                      minlength="2"
+                      maxlength="60"
+                      required
+                      aria-describedby="subcat-name-hint"
+                      data-error="subcat-name-error"
+                    />
+                    <div id="subcat-name-error" class="error-msg">
+                      <span role="img" aria-label="Error">❌</span> Enter a subcategory name of at least 2 characters.
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="subcat-desc-input">Short Description (Optional)</label>
+                    <input id="subcat-desc-input" name="subcategoryDescription" type="text" class="input" maxlength="200" />
+                  </div>
+
+                  <button id="add-subcategory-btn" type="submit" class="btn btn-primary">
+                    Add Subcategory
+                  </button>
+                </form>
+              </section>
+
+              <section class="panel-card">
+                <h2>Current Categories &amp; Subcategories</h2>
+                <p class="panel-subtitle">
+                  Remove empty categories or remove subcategories (resources inside a removed subcategory stay safely under their parent category).
+                </p>
+                <div id="categories-list-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+                <ul id="admin-categories-list" class="admin-list" role="list"></ul>
+              </section>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -533,7 +633,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <fieldset class="choice-group">
         <legend>Category</legend>
-        <div class="choice-options">
+        <div id="edit-category-options" class="choice-options">
           <label class="choice-item" for="edit-cat-submissions">
             <input id="edit-cat-submissions" type="radio" name="editCategoryId" value="cat-submissions" />
             <span>Submission Links</span>
@@ -689,16 +789,20 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   </footer>
 
   <script>
-    import type { PortalPayload, Resource } from '@school-portal/shared';
+    import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
     import {
       adminLogin,
       changeAdminPassword,
       clearToken,
+      createCategory,
       createFileResource,
       createLinkResource,
+      createSubcategory,
+      deleteCategory,
       deleteResource,
       deleteResourceThumbnail,
       deleteSchoolLogo,
+      deleteSubcategory,
       fetchPortal,
       formatFileSize,
       getSavedToken,
@@ -798,11 +902,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const listStatus = document.getElementById('list-status') as HTMLDivElement;
     const resourcesList = document.getElementById('admin-resources-list') as HTMLUListElement;
 
+    // Categories & Subcategories management elements
+    const addCategoryForm = document.getElementById('add-category-form') as HTMLFormElement;
+    const categoryFormStatus = document.getElementById('category-form-status') as HTMLDivElement;
+    const catNameInput = document.getElementById('cat-name-input') as HTMLInputElement;
+    const catDescInput = document.getElementById('cat-desc-input') as HTMLInputElement;
+    const addCategoryBtn = document.getElementById('add-category-btn') as HTMLButtonElement;
+
+    const addSubcategoryForm = document.getElementById('add-subcategory-form') as HTMLFormElement;
+    const subcategoryFormStatus = document.getElementById('subcategory-form-status') as HTMLDivElement;
+    const subcatParentSelect = document.getElementById('subcat-parent-select') as HTMLSelectElement;
+    const subcatNameInput = document.getElementById('subcat-name-input') as HTMLInputElement;
+    const subcatDescInput = document.getElementById('subcat-desc-input') as HTMLInputElement;
+    const addSubcategoryBtn = document.getElementById('add-subcategory-btn') as HTMLButtonElement;
+
+    const categoriesListStatus = document.getElementById('categories-list-status') as HTMLDivElement;
+    const adminCategoriesList = document.getElementById('admin-categories-list') as HTMLUListElement;
+
     // Dialogs
     const editDialog = document.getElementById('edit-dialog') as HTMLDialogElement;
     const editForm = document.getElementById('edit-resource-form') as HTMLFormElement;
     const editError = document.getElementById('edit-dialog-error') as HTMLDivElement;
     const editIdInput = document.getElementById('edit-id') as HTMLInputElement;
+    const editCategoryOptions = document.getElementById('edit-category-options') as HTMLDivElement;
     const editSubcategoryGroup = document.getElementById('edit-subcategory-group') as HTMLFieldSetElement;
     const editSubcategoryOptions = document.getElementById('edit-subcategory-options') as HTMLDivElement;
     const editTitleInput = document.getElementById('edit-title') as HTMLInputElement;
@@ -834,10 +956,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const adminTabsContainer = document.getElementById('admin-tabs') as HTMLDivElement;
     initTabs(adminTabsContainer);
 
+    type PendingDeleteTarget =
+      | { kind: 'resource'; item: Resource }
+      | { kind: 'category'; item: Category }
+      | { kind: 'subcategory'; item: Subcategory; parentName: string };
+
     let authToken: string | null = null;
     let portalData: PortalPayload | null = null;
     let editingResource: Resource | null = null;
-    let pendingDelete: Resource | null = null;
+    let pendingDelete: PendingDeleteTarget | null = null;
 
     function wirePasswordToggle(btn: HTMLButtonElement, input: HTMLInputElement): void {
       btn.addEventListener('click', () => {
@@ -1407,6 +1534,185 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
     });
 
+    function renderCategoryRadioGroup(
+      container: HTMLDivElement,
+      inputName: string,
+      idPrefix: string,
+      selectedCatId: string | null
+    ): void {
+      const categories = portalData?.categories || [];
+      if (categories.length === 0) {
+        container.replaceChildren();
+        return;
+      }
+      const chosen =
+        selectedCatId && categories.some((c) => c.id === selectedCatId)
+          ? selectedCatId
+          : categories[0].id;
+
+      const nodes = categories.map((cat, idx) => {
+        const inputId = `${idPrefix}-${idx}`;
+        const label = document.createElement('label');
+        label.className = 'choice-item';
+        label.htmlFor = inputId;
+
+        const input = document.createElement('input');
+        input.id = inputId;
+        input.type = 'radio';
+        input.name = inputName;
+        input.value = cat.id;
+        input.checked = cat.id === chosen;
+
+        const text = document.createElement('span');
+        text.textContent = cat.name;
+
+        label.append(input, text);
+        return label;
+      });
+      container.replaceChildren(...nodes);
+    }
+
+    function renderSubcatParentSelect(): void {
+      const categories = portalData?.categories || [];
+      const currentVal = subcatParentSelect.value;
+      const defaultId =
+        currentVal && categories.some((c) => c.id === currentVal)
+          ? currentVal
+          : categories.some((c) => c.id === 'cat-templates')
+            ? 'cat-templates'
+            : categories[0]?.id || '';
+
+      const options = categories.map((cat) => {
+        const opt = document.createElement('option');
+        opt.value = cat.id;
+        opt.textContent = cat.name;
+        opt.selected = cat.id === defaultId;
+        return opt;
+      });
+      subcatParentSelect.replaceChildren(...options);
+      addSubcategoryBtn.disabled = categories.length === 0;
+    }
+
+    function renderCategoriesManager(): void {
+      if (!portalData) return;
+      const categories = portalData.categories || [];
+      const subcategories = portalData.subcategories || [];
+      const resources = portalData.resources || [];
+
+      if (categories.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'state-card';
+        empty.textContent = 'No categories yet. Add a category above.';
+        adminCategoriesList.replaceChildren(empty);
+        return;
+      }
+
+      const nodes = categories.map((cat) => {
+        const li = document.createElement('li');
+        li.className = 'admin-cat-card';
+
+        const catCount = resources.filter((r) => r.categoryId === cat.id).length;
+        const catSubs = subcategories.filter((s) => s.categoryId === cat.id);
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'admin-cat-header';
+
+        const info = document.createElement('div');
+        info.className = 'admin-item-info';
+
+        const badges = document.createElement('div');
+        badges.className = 'card-badges';
+
+        const countBadge = document.createElement('span');
+        countBadge.className = 'badge';
+        countBadge.textContent = `${catCount} ${catCount === 1 ? 'item' : 'items'}`;
+        badges.append(countBadge);
+
+        if (catSubs.length > 0) {
+          const subCountBadge = document.createElement('span');
+          subCountBadge.className = 'badge badge-subcat';
+          subCountBadge.textContent = `${catSubs.length} ${catSubs.length === 1 ? 'subcategory' : 'subcategories'}`;
+          badges.append(subCountBadge);
+        }
+
+        const title = document.createElement('h3');
+        title.className = 'admin-item-title';
+        title.textContent = cat.name;
+
+        info.append(badges, title);
+        if (cat.description) {
+          const desc = document.createElement('p');
+          desc.className = 'admin-item-meta';
+          desc.textContent = cat.description;
+          info.append(desc);
+        }
+
+        const delCatBtn = document.createElement('button');
+        delCatBtn.type = 'button';
+        delCatBtn.className = 'btn btn-danger-outline btn-sm';
+        delCatBtn.textContent = 'Delete Category';
+        delCatBtn.setAttribute('aria-label', `Delete category ${cat.name}`);
+        delCatBtn.addEventListener('click', () => {
+          if (catCount > 0) {
+            showStatus(
+              categoriesListStatus,
+              `Cannot delete "${cat.name}" while it still has ${catCount} ${catCount === 1 ? 'item' : 'items'}. Move or delete those items first.`,
+              'error'
+            );
+            return;
+          }
+          openDeleteCategoryModal(cat);
+        });
+
+        headerRow.append(info, delCatBtn);
+        li.append(headerRow);
+
+        if (catSubs.length > 0) {
+          const subList = document.createElement('ul');
+          subList.className = 'admin-subcat-list';
+          subList.setAttribute('role', 'list');
+
+          for (const sub of catSubs) {
+            const subLi = document.createElement('li');
+            subLi.className = 'admin-subcat-row';
+
+            const subCount = resources.filter(
+              (r) => r.categoryId === cat.id && r.subcategoryId === sub.id
+            ).length;
+
+            const subInfo = document.createElement('div');
+            subInfo.className = 'admin-subcat-info';
+
+            const subTitle = document.createElement('span');
+            subTitle.className = 'admin-subcat-name';
+            subTitle.textContent = sub.name;
+
+            const subBadge = document.createElement('span');
+            subBadge.className = 'badge';
+            subBadge.textContent = `${subCount} ${subCount === 1 ? 'item' : 'items'}`;
+
+            subInfo.append(subTitle, subBadge);
+
+            const delSubBtn = document.createElement('button');
+            delSubBtn.type = 'button';
+            delSubBtn.className = 'btn btn-danger-outline btn-sm';
+            delSubBtn.textContent = 'Remove';
+            delSubBtn.setAttribute('aria-label', `Remove subcategory ${sub.name}`);
+            delSubBtn.addEventListener('click', () => openDeleteSubcategoryModal(sub, cat.name));
+
+            subLi.append(subInfo, delSubBtn);
+            subList.append(subLi);
+          }
+
+          li.append(subList);
+        }
+
+        return li;
+      });
+
+      adminCategoriesList.replaceChildren(...nodes);
+    }
+
     async function loadDashboardData(): Promise<void> {
       portalData = await fetchPortal();
       schoolNameInput.value = portalData.settings.schoolName;
@@ -1414,8 +1720,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       schoolAnnouncementInput.value = portalData.settings.announcement;
       adminSubtitle.textContent = `Managing: ${portalData.settings.schoolName}`;
       renderSavedLogoPreview(portalData.settings.logoUrl);
+
+      const currentAddCat = addForm.querySelector<HTMLInputElement>('input[name="categoryId"]:checked')?.value || null;
       const currentSub = addForm.querySelector<HTMLInputElement>('input[name="subcategoryId"]:checked')?.value || null;
+      renderCategoryRadioGroup(addCategoryOptions, 'categoryId', 'cat-opt', currentAddCat);
+      renderCategoryRadioGroup(editCategoryOptions, 'editCategoryId', 'edit-cat', null);
       syncAddSubcategories(currentSub);
+      renderSubcatParentSelect();
+      renderCategoriesManager();
       renderAdminList();
     }
 
@@ -1727,10 +2039,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       editDescInput.value = res.description;
       editPinnedInput.checked = res.isPinned;
 
-      const radio = editForm.querySelector<HTMLInputElement>(
-        `input[name="editCategoryId"][value="${CSS.escape(res.categoryId)}"]`
-      );
-      if (radio) radio.checked = true;
+      renderCategoryRadioGroup(editCategoryOptions, 'editCategoryId', 'edit-cat', res.categoryId);
       renderSubcategoryChoices(
         editSubcategoryGroup,
         editSubcategoryOptions,
@@ -1821,11 +2130,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     });
 
     function openDeleteModal(res: Resource): void {
-      pendingDelete = res;
+      pendingDelete = { kind: 'resource', item: res };
       deleteDialogMessage.textContent =
         res.type === 'file'
           ? `Are you sure you want to delete "${res.title}" and remove its uploaded file from storage?`
           : `Are you sure you want to delete "${res.title}" from the Teacher Portal?`;
+      deleteDialog.showModal();
+    }
+
+    function openDeleteCategoryModal(cat: Category): void {
+      pendingDelete = { kind: 'category', item: cat };
+      deleteDialogMessage.textContent = `Are you sure you want to delete the category "${cat.name}" and any empty subcategories inside it?`;
+      deleteDialog.showModal();
+    }
+
+    function openDeleteSubcategoryModal(sub: Subcategory, parentName: string): void {
+      pendingDelete = { kind: 'subcategory', item: sub, parentName };
+      deleteDialogMessage.textContent = `Are you sure you want to remove the subcategory "${sub.name}"? Any resources in it will remain under "${parentName}".`;
       deleteDialog.showModal();
     }
 
@@ -1838,14 +2159,89 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         const target = pendingDelete;
         pendingDelete = null;
         try {
-          await deleteResource(authToken, target.id);
-          await loadDashboardData();
-          showStatus(listStatus, `"${target.title}" was deleted.`, 'success');
+          if (target.kind === 'resource') {
+            await deleteResource(authToken, target.item.id);
+            await loadDashboardData();
+            showStatus(listStatus, `"${target.item.title}" was deleted.`, 'success');
+          } else if (target.kind === 'category') {
+            await deleteCategory(authToken, target.item.id);
+            await loadDashboardData();
+            showStatus(categoriesListStatus, `Category "${target.item.name}" was deleted.`, 'success');
+          } else {
+            await deleteSubcategory(authToken, target.item.id);
+            await loadDashboardData();
+            showStatus(
+              categoriesListStatus,
+              `Subcategory "${target.item.name}" was removed. Its items remain under "${target.parentName}".`,
+              'success'
+            );
+          }
         } catch (err) {
-          showStatus(listStatus, err instanceof Error ? err.message : 'Could not delete item.', 'error');
+          const msg = err instanceof Error ? err.message : 'Could not delete item.';
+          if (target.kind === 'resource') {
+            showStatus(listStatus, msg, 'error');
+          } else {
+            showStatus(categoriesListStatus, msg, 'error');
+          }
         }
       } else {
         pendingDelete = null;
+      }
+    });
+
+    // Add Category
+    addCategoryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!authToken) return;
+      categoryFormStatus.hidden = true;
+
+      if (!addCategoryForm.checkValidity()) {
+        addCategoryForm.querySelector<HTMLElement>(':invalid')?.focus();
+        return;
+      }
+
+      addCategoryBtn.disabled = true;
+      try {
+        const created = await createCategory(authToken, {
+          name: catNameInput.value.trim(),
+          description: catDescInput.value.trim(),
+        });
+        addCategoryForm.reset();
+        await loadDashboardData();
+        showStatus(categoryFormStatus, `Category "${created.category.name}" added!`, 'success');
+      } catch (err) {
+        showStatus(categoryFormStatus, err instanceof Error ? err.message : 'Could not add category.', 'error');
+      } finally {
+        addCategoryBtn.disabled = false;
+      }
+    });
+
+    // Add Subcategory
+    addSubcategoryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!authToken) return;
+      subcategoryFormStatus.hidden = true;
+
+      if (!addSubcategoryForm.checkValidity()) {
+        addSubcategoryForm.querySelector<HTMLElement>(':invalid')?.focus();
+        return;
+      }
+
+      addSubcategoryBtn.disabled = true;
+      try {
+        const created = await createSubcategory(authToken, {
+          categoryId: subcatParentSelect.value,
+          name: subcatNameInput.value.trim(),
+          description: subcatDescInput.value.trim(),
+        });
+        subcatNameInput.value = '';
+        subcatDescInput.value = '';
+        await loadDashboardData();
+        showStatus(subcategoryFormStatus, `Subcategory "${created.subcategory.name}" added!`, 'success');
+      } catch (err) {
+        showStatus(subcategoryFormStatus, err instanceof Error ? err.message : 'Could not add subcategory.', 'error');
+      } finally {
+        addSubcategoryBtn.disabled = false;
       }
     });
 

@@ -1,4 +1,4 @@
-import type { LinkPreview, PortalPayload, Resource, SchoolSettings } from '@school-portal/shared';
+import type { Category, LinkPreview, PortalPayload, Resource, SchoolSettings, Subcategory } from '@school-portal/shared';
 
 export const API_URL = (import.meta.env.PUBLIC_API_URL || 'http://localhost:8787').replace(/\/+$/, '');
 
@@ -280,6 +280,58 @@ export async function deleteResourceThumbnail(
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as { resource: Resource };
+}
+
+export async function createCategory(
+  token: string,
+  input: { name: string; description: string }
+): Promise<{ category: Category }> {
+  const res = await fetch(`${API_URL}/api/admin/categories`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { category: Category };
+}
+
+export async function deleteCategory(token: string, id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/admin/categories/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function createSubcategory(
+  token: string,
+  input: { categoryId: string; name: string; description: string }
+): Promise<{ subcategory: Subcategory }> {
+  const res = await fetch(`${API_URL}/api/admin/subcategories`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { subcategory: Subcategory };
+}
+
+export async function deleteSubcategory(token: string, id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/admin/subcategories/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
 }
 
 export function formatFileSize(bytes: number | null): string {

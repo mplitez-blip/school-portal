@@ -76,7 +76,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="portal-workspace">
       <aside class="portal-sidebar">
         <nav id="portal-sidebar-nav" class="sidebar-nav" aria-label="Resource categories">
-          <ul class="sidebar-list" role="list">
+          <ul id="sidebar-list" class="sidebar-list" role="list">
             <li>
               <button type="button" class="sidebar-item" data-view-key="quick" aria-current="true">
                 <span class="sidebar-item-label"><span aria-hidden="true">⭐</span> Quick Access</span>
@@ -87,64 +87,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <button type="button" class="sidebar-item" data-view-key="all">
                 <span class="sidebar-item-label">All Resources</span>
                 <span class="sidebar-count" data-count-for="all">0</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="sidebar-item" data-view-key="cat:cat-submissions">
-                <span class="sidebar-item-label">Submission Links</span>
-                <span class="sidebar-count" data-count-for="cat-submissions">0</span>
-              </button>
-            </li>
-            <li class="sidebar-group">
-              <div class="sidebar-group-row">
-                <button type="button" class="sidebar-item sidebar-group-main" data-view-key="cat:cat-templates">
-                  <span class="sidebar-item-label">Templates</span>
-                  <span class="sidebar-count" data-count-for="cat-templates">0</span>
-                </button>
-                <button
-                  id="toggle-templates-sub"
-                  type="button"
-                  class="sidebar-expand-btn"
-                  aria-expanded="true"
-                  aria-controls="sidebar-templates-sublist"
-                  aria-label="Collapse Templates subcategories"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
-              </div>
-              <ul id="sidebar-templates-sublist" class="sidebar-sublist" role="list">
-                <li>
-                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-school-forms">
-                    <span class="sidebar-item-label">School Forms (SFs)</span>
-                    <span class="sidebar-count" data-count-for="sub-school-forms">0</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-eclass-record">
-                    <span class="sidebar-item-label">eClass Record</span>
-                    <span class="sidebar-count" data-count-for="sub-eclass-record">0</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-exam-tos">
-                    <span class="sidebar-item-label">Exam and TOS</span>
-                    <span class="sidebar-count" data-count-for="sub-exam-tos">0</span>
-                  </button>
-                </li>
-                <li>
-                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-admin-forms">
-                    <span class="sidebar-item-label">Admin Forms</span>
-                    <span class="sidebar-count" data-count-for="sub-admin-forms">0</span>
-                  </button>
-                </li>
-              </ul>
-            </li>
-            <li>
-              <button type="button" class="sidebar-item" data-view-key="cat:cat-downloads">
-                <span class="sidebar-item-label">Downloads</span>
-                <span class="sidebar-count" data-count-for="cat-downloads">0</span>
               </button>
             </li>
           </ul>
@@ -209,8 +151,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const portalErrorEl = document.getElementById('portal-error') as HTMLDivElement;
 
     const sidebarNav = document.getElementById('portal-sidebar-nav') as HTMLElement;
-    const toggleTemplatesBtn = document.getElementById('toggle-templates-sub') as HTMLButtonElement;
-    const templatesSublist = document.getElementById('sidebar-templates-sublist') as HTMLUListElement;
+    const sidebarList = document.getElementById('sidebar-list') as HTMLUListElement;
     const activeViewHeading = document.getElementById('active-view-heading') as HTMLHeadingElement;
     const activeViewSubtitle = document.getElementById('active-view-subtitle') as HTMLParagraphElement;
     const resourcesListEl = document.getElementById('portal-resources-list') as HTMLUListElement;
@@ -269,20 +210,34 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     let portalData: PortalPayload | null = null;
     let searchAnnounceTimer: number | undefined;
     let activeViewKey = 'quick';
-
-    toggleTemplatesBtn.addEventListener('click', () => {
-      const expanded = toggleTemplatesBtn.getAttribute('aria-expanded') === 'true';
-      const nextExpanded = !expanded;
-      toggleTemplatesBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
-      toggleTemplatesBtn.setAttribute(
-        'aria-label',
-        nextExpanded ? 'Collapse Templates subcategories' : 'Expand Templates subcategories'
-      );
-      templatesSublist.hidden = !nextExpanded;
-    });
+    const collapsedCategoryIds = new Set<string>();
 
     sidebarNav.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-view-key]');
+      const target = e.target as HTMLElement | null;
+      const expandBtn = target?.closest<HTMLButtonElement>('[data-toggle-cat]');
+      if (expandBtn && sidebarNav.contains(expandBtn)) {
+        const catId = expandBtn.dataset.toggleCat;
+        const catName = expandBtn.dataset.catName || 'category';
+        const controlsId = expandBtn.getAttribute('aria-controls');
+        if (!catId || !controlsId) return;
+        const sublist = document.getElementById(controlsId);
+        const isCollapsed = collapsedCategoryIds.has(catId);
+        if (isCollapsed) {
+          collapsedCategoryIds.delete(catId);
+        } else {
+          collapsedCategoryIds.add(catId);
+        }
+        const nowExpanded = !collapsedCategoryIds.has(catId);
+        expandBtn.setAttribute('aria-expanded', nowExpanded ? 'true' : 'false');
+        expandBtn.setAttribute(
+          'aria-label',
+          `${nowExpanded ? 'Collapse' : 'Expand'} ${catName} subcategories`
+        );
+        if (sublist) sublist.hidden = !nowExpanded;
+        return;
+      }
+
+      const btn = target?.closest<HTMLButtonElement>('[data-view-key]');
       if (!btn || !sidebarNav.contains(btn)) return;
       const key = btn.dataset.viewKey;
       if (!key) return;
@@ -454,31 +409,130 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       return li;
     }
 
-    function syncTemplatesSubmenuItems(subcategories: Subcategory[]): void {
-      const templateSubs = subcategories.filter((s) => s.categoryId === 'cat-templates');
-      if (templateSubs.length === 0) return;
-
-      const items = templateSubs.map((sub) => {
+    function buildSidebarNav(categories: Category[], subcategories: Subcategory[]): void {
+      const createStaticItem = (viewKey: string, labelText: string, countKey: string, icon?: string): HTMLLIElement => {
         const li = document.createElement('li');
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'sidebar-subitem';
-        btn.dataset.viewKey = `sub:cat-templates:${sub.id}`;
+        btn.className = 'sidebar-item';
+        btn.dataset.viewKey = viewKey;
 
         const label = document.createElement('span');
         label.className = 'sidebar-item-label';
-        label.textContent = sub.name;
+        if (icon) {
+          const ico = document.createElement('span');
+          ico.setAttribute('aria-hidden', 'true');
+          ico.textContent = icon;
+          label.append(ico, document.createTextNode(` ${labelText}`));
+        } else {
+          label.textContent = labelText;
+        }
 
         const count = document.createElement('span');
         count.className = 'sidebar-count';
-        count.dataset.countFor = sub.id;
+        count.dataset.countFor = countKey;
         count.textContent = '0';
 
         btn.append(label, count);
         li.append(btn);
         return li;
-      });
-      templatesSublist.replaceChildren(...items);
+      };
+
+      const nodes: HTMLLIElement[] = [
+        createStaticItem('quick', 'Quick Access', 'quick', '⭐'),
+        createStaticItem('all', 'All Resources', 'all'),
+      ];
+
+      for (const cat of categories) {
+        const catSubs = subcategories.filter((s) => s.categoryId === cat.id);
+        if (catSubs.length === 0) {
+          nodes.push(createStaticItem(`cat:${cat.id}`, cat.name, cat.id));
+          continue;
+        }
+
+        const li = document.createElement('li');
+        li.className = 'sidebar-group';
+
+        const row = document.createElement('div');
+        row.className = 'sidebar-group-row';
+
+        const mainBtn = document.createElement('button');
+        mainBtn.type = 'button';
+        mainBtn.className = 'sidebar-item sidebar-group-main';
+        mainBtn.dataset.viewKey = `cat:${cat.id}`;
+
+        const mainLabel = document.createElement('span');
+        mainLabel.className = 'sidebar-item-label';
+        mainLabel.textContent = cat.name;
+
+        const mainCount = document.createElement('span');
+        mainCount.className = 'sidebar-count';
+        mainCount.dataset.countFor = cat.id;
+        mainCount.textContent = '0';
+
+        mainBtn.append(mainLabel, mainCount);
+
+        const sublistId = `sidebar-sublist-${cat.id}`;
+        const isExpanded = !collapsedCategoryIds.has(cat.id);
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'sidebar-expand-btn';
+        toggleBtn.dataset.toggleCat = cat.id;
+        toggleBtn.dataset.catName = cat.name;
+        toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        toggleBtn.setAttribute('aria-controls', sublistId);
+        toggleBtn.setAttribute('aria-label', `${isExpanded ? 'Collapse' : 'Expand'} ${cat.name} subcategories`);
+
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2.5');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        poly.setAttribute('points', '6 9 12 15 18 9');
+        svg.append(poly);
+        toggleBtn.append(svg);
+
+        row.append(mainBtn, toggleBtn);
+
+        const sublist = document.createElement('ul');
+        sublist.id = sublistId;
+        sublist.className = 'sidebar-sublist';
+        sublist.setAttribute('role', 'list');
+        sublist.hidden = !isExpanded;
+
+        for (const sub of catSubs) {
+          const subLi = document.createElement('li');
+          const subBtn = document.createElement('button');
+          subBtn.type = 'button';
+          subBtn.className = 'sidebar-subitem';
+          subBtn.dataset.viewKey = `sub:${cat.id}:${sub.id}`;
+
+          const subLabel = document.createElement('span');
+          subLabel.className = 'sidebar-item-label';
+          subLabel.textContent = sub.name;
+
+          const subCount = document.createElement('span');
+          subCount.className = 'sidebar-count';
+          subCount.dataset.countFor = sub.id;
+          subCount.textContent = '0';
+
+          subBtn.append(subLabel, subCount);
+          subLi.append(subBtn);
+          sublist.append(subLi);
+        }
+
+        li.append(row, sublist);
+        nodes.push(li);
+      }
+
+      sidebarList.replaceChildren(...nodes);
     }
 
     function updateSidebarActiveState(): void {
@@ -663,7 +717,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           announcementBanner.hidden = true;
         }
 
-        syncTemplatesSubmenuItems(portalData.subcategories || []);
+        buildSidebarNav(portalData.categories || [], portalData.subcategories || []);
         renderPortal(searchInput.value, false);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Could not connect to the school server.';

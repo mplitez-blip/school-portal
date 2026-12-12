@@ -116,3 +116,16 @@ export const UpdateResourceInputSchema = z.object({
   isPinned: z.boolean().optional(),
 });
 export type UpdateResourceInput = z.infer<typeof UpdateResourceInputSchema>;
+
+export const CreateCategoryInputSchema = z.object({
+  name: z.string().trim().min(2, 'Category name must be at least 2 characters.').max(60),
+  description: z.string().trim().max(200).optional().default(''),
+});
+export type CreateCategoryInput = z.infer<typeof CreateCategoryInputSchema>;
+
+export const CreateSubcategoryInputSchema = z.object({
+  categoryId: z.string().min(1, 'Please choose a parent category.'),
+  name: z.string().trim().min(2, 'Subcategory name must be at least 2 characters.').max(60),
+  description: z.string().trim().max(200).optional().default(''),
+});
+export type CreateSubcategoryInput = z.infer<typeof CreateSubcategoryInputSchema>;

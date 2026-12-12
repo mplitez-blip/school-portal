@@ -3,7 +3,9 @@ import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import {
   ChangePasswordInputSchema,
+  CreateCategoryInputSchema,
   CreateLinkResourceInputSchema,
+  CreateSubcategoryInputSchema,
   LoginInputSchema,
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
@@ -11,6 +13,7 @@ import {
 import { createAdminToken, hashPassword, verifyAdminToken, verifyPassword } from './auth';
 import {
   allocateUniqueSlug,
+  allocateUniqueTableSlug,
   ensureDefaultAdmin,
   getPortalPayload,
   mapResourceRow,
@@ -485,6 +488,148 @@ app.delete('/api/admin/settings/logo', async (c) => {
   ).first<SettingsRow>();
 
   return c.json({ settings: mapSettingsRow(updated) });
+});
+
+// Admin: Create category
+app.post('/api/admin/categories', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = CreateCategoryInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid category details.' }, 400);
+  }
+
+  const slug = await allocateUniqueTableSlug(c.env.DB, 'categories', parsed.data.name);
+  let id = `cat-${slug}`;
+  const idCollision = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
+    .bind(id)
+    .first<{ id: string }>();
+  if (idCollision) {
+    id = `cat-${slug}-${crypto.randomUUID().slice(0, 6)}`;
+  }
+
+  const maxRow = await c.env.DB.prepare('SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM categories').first<{
+    max_order: number;
+  }>();
+  const sortOrder = (maxRow?.max_order ?? 0) + 1;
+
+  await c.env.DB.prepare(
+    'INSERT INTO categories (id, slug, name, description, sort_order) VALUES (?, ?, ?, ?, ?)'
+  )
+    .bind(id, slug, parsed.data.name, parsed.data.description, sortOrder)
+    .run();
+
+  return c.json(
+    {
+      category: {
+        id,
+        slug,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        sortOrder,
+      },
+    },
+    201
+  );
+});
+
+// Admin: Delete category (blocked if resources still exist inside it to prevent accidental data loss)
+app.delete('/api/admin/categories/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id, name FROM categories WHERE id = ?')
+    .bind(id)
+    .first<{ id: string; name: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'Category not found.' }, 404);
+  }
+
+  const countRow = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM resources WHERE category_id = ?')
+    .bind(id)
+    .first<{ cnt: number }>();
+  const resourceCount = Number(countRow?.cnt ?? 0);
+
+  if (resourceCount > 0) {
+    return c.json(
+      {
+        error: `Cannot delete "${existing.name}" because it still has ${resourceCount} item${resourceCount === 1 ? '' : 's'}. Move or delete those items first.`,
+      },
+      409
+    );
+  }
+
+  await c.env.DB.prepare('DELETE FROM subcategories WHERE category_id = ?').bind(id).run();
+  await c.env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+// Admin: Create subcategory under an existing category
+app.post('/api/admin/subcategories', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = CreateSubcategoryInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid subcategory details.' }, 400);
+  }
+
+  const parent = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
+    .bind(parsed.data.categoryId)
+    .first<{ id: string }>();
+  if (!parent) {
+    return c.json({ error: 'Selected parent category does not exist.' }, 400);
+  }
+
+  const slug = await allocateUniqueTableSlug(c.env.DB, 'subcategories', parsed.data.name);
+  let id = `sub-${slug}`;
+  const idCollision = await c.env.DB.prepare('SELECT id FROM subcategories WHERE id = ?')
+    .bind(id)
+    .first<{ id: string }>();
+  if (idCollision) {
+    id = `sub-${slug}-${crypto.randomUUID().slice(0, 6)}`;
+  }
+
+  const maxRow = await c.env.DB.prepare(
+    'SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM subcategories WHERE category_id = ?'
+  )
+    .bind(parsed.data.categoryId)
+    .first<{ max_order: number }>();
+  const sortOrder = (maxRow?.max_order ?? 0) + 1;
+
+  await c.env.DB.prepare(
+    'INSERT INTO subcategories (id, category_id, slug, name, description, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
+  )
+    .bind(id, parsed.data.categoryId, slug, parsed.data.name, parsed.data.description, sortOrder)
+    .run();
+
+  return c.json(
+    {
+      subcategory: {
+        id,
+        categoryId: parsed.data.categoryId,
+        slug,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        sortOrder,
+      },
+    },
+    201
+  );
+});
+
+// Admin: Delete subcategory (resources remain safely in their parent category with subcategory cleared)
+app.delete('/api/admin/subcategories/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id FROM subcategories WHERE id = ?')
+    .bind(id)
+    .first<{ id: string }>();
+
+  if (!existing) {
+    return c.json({ error: 'Subcategory not found.' }, 404);
+  }
+
+  await c.env.DB.prepare('UPDATE resources SET subcategory_id = NULL WHERE subcategory_id = ?')
+    .bind(id)
+    .run();
+  await c.env.DB.prepare('DELETE FROM subcategories WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
 });
 
 // Admin: Create external link resource (JSON) OR upload file resource to R2 (multipart/form-data)

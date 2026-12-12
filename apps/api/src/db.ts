@@ -85,6 +85,28 @@ export function slugifyTitle(title: string): string {
   return normalized || 'file';
 }
 
+export async function allocateUniqueTableSlug(
+  db: D1Database,
+  table: 'categories' | 'subcategories',
+  title: string
+): Promise<string> {
+  const base = slugifyTitle(title);
+  let candidate = base;
+  let suffix = 2;
+
+  while (suffix < 200) {
+    const existing = await db
+      .prepare(`SELECT id FROM ${table} WHERE slug = ? LIMIT 1`)
+      .bind(candidate)
+      .first<{ id: string }>();
+    if (!existing) return candidate;
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+
+  return `${base}-${crypto.randomUUID().slice(0, 6)}`;
+}
+
 export async function allocateUniqueSlug(
   db: D1Database,
   title: string,
