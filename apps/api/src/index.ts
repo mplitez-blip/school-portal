@@ -222,7 +222,12 @@ app.get('/api/thumbnails/:id', async (c) => {
   return new Response(object.body, { status: 200, headers });
 });
 
-async function serveFileDownload(env: Env, idOrSlug: string): Promise<Response> {
+async function serveFileDownload(
+  env: Env,
+  idOrSlug: string,
+  shouldTrackAccess: boolean,
+  executionCtx?: { waitUntil(promise: Promise<unknown>): void }
+): Promise<Response> {
   const key = idOrSlug.trim();
   const row = await env.DB.prepare(
     'SELECT id, file_key, file_name, mime_type FROM resources WHERE type = ? AND (slug = ? OR id = ?) LIMIT 1'
@@ -245,6 +250,21 @@ async function serveFileDownload(env: Env, idOrSlug: string): Promise<Response> 
     });
   }
 
+  if (shouldTrackAccess) {
+    const now = new Date().toISOString();
+    const bumpPromise = env.DB.prepare(
+      'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
+    )
+      .bind(now, row.id)
+      .run()
+      .catch(() => undefined);
+    if (executionCtx) {
+      executionCtx.waitUntil(bumpPromise);
+    } else {
+      await bumpPromise;
+    }
+  }
+
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('etag', object.httpEtag);
@@ -265,14 +285,30 @@ async function serveFileDownload(env: Env, idOrSlug: string): Promise<Response> 
   return new Response(object.body, { status: 200, headers });
 }
 
+// Public endpoint to record an external link open (used by Teacher Portal for Most Accessed ranking)
+app.post('/api/resources/:id/access', async (c) => {
+  const id = c.req.param('id');
+  const now = new Date().toISOString();
+  const res = await c.env.DB.prepare(
+    'UPDATE resources SET access_count = COALESCE(access_count, 0) + 1, last_accessed_at = ? WHERE id = ?'
+  )
+    .bind(now, id)
+    .run();
+
+  if (!res.meta.changes) {
+    return c.json({ error: 'Resource not found.' }, 404);
+  }
+  return c.json({ ok: true });
+});
+
 // Public file download streamed directly from Cloudflare R2 (supports ID or vanity slug)
 app.get('/api/files/:id', async (c) => {
-  return serveFileDownload(c.env, c.req.param('id'));
+  return serveFileDownload(c.env, c.req.param('id'), c.req.method === 'GET', c.executionCtx);
 });
 
 // Clean vanity download route using the file's title slug (e.g. /download/school-form-1)
 app.get('/download/:slug', async (c) => {
-  return serveFileDownload(c.env, c.req.param('slug'));
+  return serveFileDownload(c.env, c.req.param('slug'), c.req.method === 'GET', c.executionCtx);
 });
 
 // Admin authentication

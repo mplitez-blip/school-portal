@@ -78,9 +78,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <nav id="portal-sidebar-nav" class="sidebar-nav" aria-label="Resource categories">
           <ul id="sidebar-list" class="sidebar-list" role="list">
             <li>
-              <button type="button" class="sidebar-item" data-view-key="quick" aria-current="true">
-                <span class="sidebar-item-label"><span aria-hidden="true">⭐</span> Quick Access</span>
-                <span class="sidebar-count" data-count-for="quick">0</span>
+              <button type="button" class="sidebar-item" data-view-key="trending" aria-current="true">
+                <span class="sidebar-item-label"><span aria-hidden="true">🔥</span> Most Accessed</span>
+                <span class="sidebar-count" data-count-for="trending">0</span>
               </button>
             </li>
             <li>
@@ -95,8 +95,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <section class="portal-content" aria-labelledby="active-view-heading">
         <div class="content-header">
-          <h2 id="active-view-heading" class="content-heading">⭐ Quick Access</h2>
-          <p id="active-view-subtitle" class="content-subtitle">Pinned links and most-used school files</p>
+          <h2 id="active-view-heading" class="content-heading">🔥 Most Accessed</h2>
+          <p id="active-view-subtitle" class="content-subtitle">Most frequently opened links and downloaded files</p>
         </div>
         <ul id="portal-resources-list" class="card-grid" role="list"></ul>
       </section>
@@ -134,7 +134,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
   <script>
     import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
-    import { fetchPortal, formatFileSize, getVanityDownloadUrl, resolveApiAssetUrl } from '../lib/api';
+    import {
+      fetchPortal,
+      formatFileSize,
+      getVanityDownloadUrl,
+      recordResourceAccess,
+      resolveApiAssetUrl,
+    } from '../lib/api';
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
     const defaultBrandIcon = document.getElementById('default-brand-icon') as unknown as SVGSVGElement;
@@ -181,7 +187,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       previewDialog.returnValue = '';
     });
 
+    let modalActiveResource: Resource | null = null;
+
+    previewDialogAction.addEventListener('click', () => {
+      if (!modalActiveResource) return;
+      if (modalActiveResource.type === 'link') {
+        recordResourceAccess(modalActiveResource.id);
+      }
+      modalActiveResource.accessCount = (modalActiveResource.accessCount ?? 0) + 1;
+    });
+
     function openScreenshotModal(resource: Resource, resolvedThumbUrl: string): void {
+      modalActiveResource = resource;
       previewDialogTitle.textContent = resource.title;
       if (resource.type === 'file') {
         const sizeLabel = formatFileSize(resource.fileSize);
@@ -209,7 +226,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     let portalData: PortalPayload | null = null;
     let searchAnnounceTimer: number | undefined;
-    let activeViewKey = 'quick';
+    let activeViewKey = 'trending';
     const collapsedCategoryIds = new Set<string>();
 
     sidebarNav.addEventListener('click', (e) => {
@@ -256,10 +273,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       const badges = document.createElement('div');
       badges.className = 'card-badges';
 
-      if (resource.isPinned) {
+      const accessCount = resource.accessCount ?? 0;
+      if (accessCount > 0) {
+        const trendBadge = document.createElement('span');
+        trendBadge.className = 'badge badge-trending';
+        const unit =
+          resource.type === 'file'
+            ? accessCount === 1
+              ? 'download'
+              : 'downloads'
+            : accessCount === 1
+              ? 'visit'
+              : 'visits';
+        trendBadge.textContent = `🔥 ${accessCount} ${unit}`;
+        badges.append(trendBadge);
+      } else if (resource.isPinned) {
         const pinBadge = document.createElement('span');
         pinBadge.className = 'badge badge-pinned';
-        pinBadge.textContent = '★ Quick Access';
+        pinBadge.textContent = '★ Featured';
         badges.append(pinBadge);
       }
 
@@ -325,6 +356,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         arrow.setAttribute('aria-hidden', 'true');
         arrow.textContent = '↓';
         link.append(arrow);
+        link.addEventListener('click', () => {
+          resource.accessCount = (resource.accessCount ?? 0) + 1;
+        });
 
         const srContext = document.createElement('span');
         srContext.className = 'visually-hidden';
@@ -358,6 +392,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         arrow.setAttribute('aria-hidden', 'true');
         arrow.textContent = '↗';
         link.append(arrow);
+        link.addEventListener('click', () => {
+          recordResourceAccess(resource.id);
+          resource.accessCount = (resource.accessCount ?? 0) + 1;
+        });
 
         const srContext = document.createElement('span');
         srContext.className = 'visually-hidden';
@@ -439,7 +477,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       };
 
       const nodes: HTMLLIElement[] = [
-        createStaticItem('quick', 'Quick Access', 'quick', '⭐'),
+        createStaticItem('trending', 'Most Accessed', 'trending', '🔥'),
         createStaticItem('all', 'All Resources', 'all'),
       ];
 
@@ -566,14 +604,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         );
       });
 
-      const pinned = filtered.filter((r) => r.isPinned);
+      const trendingPool = filtered.filter((r) => (r.accessCount ?? 0) > 0 || r.isPinned);
+      const trending = (trendingPool.length > 0 ? trendingPool : filtered)
+        .slice()
+        .sort((a, b) => {
+          const diff = (b.accessCount ?? 0) - (a.accessCount ?? 0);
+          if (diff !== 0) return diff;
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return b.updatedAt.localeCompare(a.updatedAt);
+        })
+        .slice(0, 10);
 
       // Update sidebar counts
       const setCount = (key: string, value: number) => {
         const el = sidebarNav.querySelector<HTMLSpanElement>(`[data-count-for="${CSS.escape(key)}"]`);
         if (el) el.textContent = String(value);
       };
-      setCount('quick', pinned.length);
+      setCount('trending', trending.length);
       setCount('all', filtered.length);
 
       for (const cat of portalData.categories) {
@@ -586,14 +633,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
 
       const resolveItemsForView = (viewKey: string): { heading: string; subtitle: string; items: Resource[]; emptyText: string } => {
-        if (viewKey === 'quick') {
+        if (viewKey === 'trending') {
           return {
-            heading: '⭐ Quick Access',
-            subtitle: 'Pinned links and most-used school files',
-            items: pinned,
+            heading: '🔥 Most Accessed',
+            subtitle: 'Most frequently opened links and downloaded files',
+            items: trending,
             emptyText: normalized
-              ? `No Quick Access items matched "${query.trim()}".`
-              : 'No items are pinned to Quick Access yet.',
+              ? `No popular items matched "${query.trim()}".`
+              : 'No resources have been added yet.',
           };
         }
         if (viewKey === 'all') {
@@ -636,9 +683,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           };
         }
         return {
-          heading: '⭐ Quick Access',
-          subtitle: 'Pinned links and most-used school files',
-          items: pinned,
+          heading: '🔥 Most Accessed',
+          subtitle: 'Most frequently opened links and downloaded files',
+          items: trending,
           emptyText: 'No items available yet.',
         };
       };

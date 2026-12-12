@@ -46,6 +46,7 @@ export const ResourceSchema = z.object({
   mimeType: z.string().nullable(),
   thumbnailUrl: z.string().nullable().optional(),
   isPinned: z.boolean(),
+  accessCount: z.number().int().nonnegative().optional().default(0),
   sortOrder: z.number().int(),
   updatedAt: z.string(),
   linkPreview: LinkPreviewSchema.nullable().optional(),

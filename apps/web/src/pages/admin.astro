@@ -503,7 +503,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   <div class="field">
                     <label class="choice-item" for="res-pinned">
                       <input id="res-pinned" name="isPinned" type="checkbox" />
-                      <span>Pin to "Quick Access" at the top of the Teacher Portal</span>
+                      <span>Feature in "Most Accessed" on the Teacher Portal</span>
                     </label>
                   </div>
 
@@ -760,7 +760,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="field">
         <label class="choice-item" for="edit-pinned">
           <input id="edit-pinned" name="isPinned" type="checkbox" />
-          <span>Pin to "Quick Access"</span>
+          <span>Feature in "Most Accessed"</span>
         </label>
       </div>
 
@@ -1209,8 +1209,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         if (res.isPinned) {
           const pin = document.createElement('span');
           pin.className = 'badge badge-pinned';
-          pin.textContent = '★ Pinned';
+          pin.textContent = '★ Featured';
           badges.append(pin);
+        }
+
+        const accessCount = res.accessCount ?? 0;
+        if (accessCount > 0) {
+          const trend = document.createElement('span');
+          trend.className = 'badge badge-trending';
+          const unit =
+            res.type === 'file'
+              ? accessCount === 1
+                ? 'download'
+                : 'downloads'
+              : accessCount === 1
+                ? 'visit'
+                : 'visits';
+          trend.textContent = `🔥 ${accessCount} ${unit}`;
+          badges.append(trend);
         }
 
         const catBadge = document.createElement('span');
@@ -1738,7 +1754,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         await loadDashboardData();
         showStatus(
           listStatus,
-          res.isPinned ? `"${res.title}" removed from Quick Access.` : `"${res.title}" pinned to Quick Access.`,
+          res.isPinned
+            ? `"${res.title}" removed from featured Most Accessed items.`
+            : `"${res.title}" featured in Most Accessed.`,
           'success'
         );
       } catch (err) {

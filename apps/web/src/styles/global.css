@@ -758,6 +758,11 @@ main {
   color: var(--pinned-ink);
 }
 
+.badge-trending {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
 .badge-file {
   background: var(--accent-soft);
   color: var(--accent-soft-ink);

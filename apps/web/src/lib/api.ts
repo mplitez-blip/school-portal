@@ -78,6 +78,17 @@ export async function fetchLinkPreview(resourceId: string): Promise<LinkPreview>
   return data.preview;
 }
 
+export function recordResourceAccess(resourceId: string): void {
+  try {
+    void fetch(`${API_URL}/api/resources/${encodeURIComponent(resourceId)}/access`, {
+      method: 'POST',
+      keepalive: true,
+    }).catch(() => undefined);
+  } catch {
+    // Ignore non-critical telemetry failures
+  }
+}
+
 export async function adminLogin(
   username: string,
   password: string
