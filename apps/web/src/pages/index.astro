@@ -58,14 +58,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     <div id="portal-error" class="status-msg status-error" role="alert" hidden></div>
 
-    <section id="pinned-section" class="pinned-section" hidden>
-      <h2 class="section-heading">
-        <span aria-hidden="true">⭐</span>
-        <span>Quick Access (Most Used)</span>
-      </h2>
-      <ul id="pinned-list" class="card-grid" role="list"></ul>
-    </section>
-
     <section aria-labelledby="browse-heading">
       <h2 id="browse-heading" class="visually-hidden">Browse resources by category</h2>
 
@@ -77,7 +69,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             {...({ focusgroup: 'tablist nomemory' } as any)}
             aria-label="Resource categories"
           >
-            <button type="button" id="tab-all" class="tab-btn" aria-selected="true" {...({ focusgroupstart: '' } as any)}>
+            <button type="button" id="tab-quick" class="tab-btn" aria-selected="true" {...({ focusgroupstart: '' } as any)}>
+              <span aria-hidden="true">⭐</span>
+              <span>Quick Access</span>
+              <span class="tab-count" data-count-for="quick">0</span>
+            </button>
+            <button type="button" id="tab-all" class="tab-btn" aria-selected="false">
               <span>All Resources</span>
               <span class="tab-count" data-count-for="all">0</span>
             </button>
@@ -97,7 +94,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
 
         <div id="category-panels" class="tab-panels">
-          <div role="tabpanel" aria-labelledby="tab-all" class="tab-panel" data-category-id="all">
+          <div role="tabpanel" aria-labelledby="tab-quick" class="tab-panel" data-category-id="quick">
+            <div class="panel-inner">
+              <ul class="card-grid" role="list" data-list-for="quick"></ul>
+            </div>
+          </div>
+          <div role="tabpanel" aria-labelledby="tab-all" class="tab-panel" data-category-id="all" hidden="until-found">
             <div class="panel-inner">
               <ul class="card-grid" role="list" data-list-for="all"></ul>
             </div>
@@ -176,8 +178,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const clearSearchBtn = document.getElementById('clear-search-btn') as HTMLButtonElement;
     const searchStatusEl = document.getElementById('search-status') as HTMLParagraphElement;
     const portalErrorEl = document.getElementById('portal-error') as HTMLDivElement;
-    const pinnedSection = document.getElementById('pinned-section') as HTMLElement;
-    const pinnedList = document.getElementById('pinned-list') as HTMLUListElement;
     const tabsContainer = document.getElementById('portal-tabs') as HTMLDivElement;
 
     const previewDialog = document.getElementById('preview-dialog') as HTMLDialogElement;
@@ -422,31 +422,50 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         );
       });
 
-      // Pinned strip shown only when not actively filtering
+      // Render Quick Access (pinned) tab
       const pinned = filtered.filter((r) => r.isPinned);
-      if (!normalized && pinned.length > 0) {
-        pinnedSection.hidden = false;
-        pinnedList.replaceChildren(...pinned.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
-      } else {
-        pinnedSection.hidden = true;
-        pinnedList.replaceChildren();
-      }
-
-      // Render All Resources tab
-      const allList = document.querySelector<HTMLUListElement>('[data-list-for="all"]');
-      const allCount = document.querySelector<HTMLSpanElement>('[data-count-for="all"]');
-      if (allCount) allCount.textContent = String(filtered.length);
-      if (allList) {
-        if (filtered.length === 0) {
-          allList.replaceChildren(
+      const quickList = document.querySelector<HTMLUListElement>('[data-list-for="quick"]');
+      const quickCount = document.querySelector<HTMLSpanElement>('[data-count-for="quick"]');
+      if (quickCount) quickCount.textContent = String(pinned.length);
+      if (quickList) {
+        if (pinned.length === 0) {
+          quickList.replaceChildren(
             createEmptyCard(
               normalized
-                ? `No items matched "${query.trim()}". Try a different word or clear search.`
-                : 'No resources have been added yet.'
+                ? `No Quick Access items matched "${query.trim()}".`
+                : 'No items are pinned to Quick Access yet.'
             )
           );
         } else {
-          allList.replaceChildren(...filtered.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
+          quickList.replaceChildren(...pinned.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
+        }
+      }
+
+      // Render All Resources tab (excluding Quick Access pinned items)
+      const nonPinned = filtered.filter((r) => !r.isPinned);
+      const allList = document.querySelector<HTMLUListElement>('[data-list-for="all"]');
+      const allCount = document.querySelector<HTMLSpanElement>('[data-count-for="all"]');
+      if (allCount) allCount.textContent = String(nonPinned.length);
+      if (allList) {
+        if (nonPinned.length === 0) {
+          allList.replaceChildren(
+            createEmptyCard(
+              normalized
+                ? `No other resources matched "${query.trim()}". Check Quick Access or try a different word.`
+                : 'No additional resources yet.'
+            )
+          );
+        } else {
+          allList.replaceChildren(...nonPinned.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
+        }
+      }
+
+      if (normalized) {
+        const selectedTabId = tabsContainer.querySelector<HTMLButtonElement>('.tab-btn[aria-selected="true"]')?.id;
+        if (selectedTabId === 'tab-quick' && pinned.length === 0 && nonPinned.length > 0) {
+          tabsController.selectById('tab-all');
+        } else if (selectedTabId === 'tab-all' && nonPinned.length === 0 && pinned.length > 0) {
+          tabsController.selectById('tab-quick');
         }
       }
 
@@ -599,16 +618,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     searchForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      tabsController.selectById('tab-all');
       renderPortal(searchInput.value, true);
     });
 
     searchInput.addEventListener('input', () => {
       const hasText = searchInput.value.trim().length > 0;
       clearSearchBtn.hidden = !hasText;
-      if (hasText) {
-        tabsController.selectById('tab-all');
-      }
       renderPortal(searchInput.value, true);
     });
 
