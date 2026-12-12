@@ -20,6 +20,46 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <p id="school-tagline" class="brand-tagline">Submission links, templates, and downloads</p>
         </div>
       </div>
+
+      <search class="header-search">
+        <form id="search-form" novalidate>
+          <label for="portal-search" class="visually-hidden">Find a form, template, or download</label>
+          <div class="header-search-row">
+            <div class="header-search-input-wrap">
+              <svg
+                class="header-search-icon"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                id="portal-search"
+                name="q"
+                type="search"
+                class="header-search-input"
+                placeholder="Search forms, templates, downloads..."
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="search"
+              />
+            </div>
+            <button id="clear-search-btn" type="button" class="btn btn-ghost-light btn-sm" hidden>Clear</button>
+          </div>
+          <p id="search-status" class="visually-hidden" role="status" aria-live="polite">
+            Loading school resources…
+          </p>
+        </form>
+      </search>
     </div>
   </header>
 
@@ -31,104 +71,94 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   </div>
 
   <main class="container">
-    <search class="search-box">
-      <form id="search-form" novalidate>
-        <label for="portal-search" class="search-label">Find a form, template, or download</label>
-        <div class="search-row">
-          <div class="search-input-wrap">
-            <input
-              id="portal-search"
-              name="q"
-              type="search"
-              class="search-input"
-              placeholder="Search e.g. attendance, lesson plan, calendar..."
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck="false"
-              enterkeyhint="search"
-            />
-          </div>
-          <button id="clear-search-btn" type="button" class="btn btn-secondary" hidden>Clear</button>
-        </div>
-        <p id="search-status" class="search-hint" role="status" aria-live="polite">
-          Loading school resources…
-        </p>
-      </form>
-    </search>
-
     <div id="portal-error" class="status-msg status-error" role="alert" hidden></div>
 
-    <section aria-labelledby="browse-heading">
-      <h2 id="browse-heading" class="visually-hidden">Browse resources by category</h2>
+    <div class="portal-workspace">
+      <aside class="portal-sidebar">
+        <nav id="portal-sidebar-nav" class="sidebar-nav" aria-label="Resource categories">
+          <ul class="sidebar-list" role="list">
+            <li>
+              <button type="button" class="sidebar-item" data-view-key="quick" aria-current="true">
+                <span class="sidebar-item-label"><span aria-hidden="true">⭐</span> Quick Access</span>
+                <span class="sidebar-count" data-count-for="quick">0</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-item" data-view-key="all">
+                <span class="sidebar-item-label">All Resources</span>
+                <span class="sidebar-count" data-count-for="all">0</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-item" data-view-key="cat:cat-submissions">
+                <span class="sidebar-item-label">Submission Links</span>
+                <span class="sidebar-count" data-count-for="cat-submissions">0</span>
+              </button>
+            </li>
+            <li class="sidebar-group">
+              <div class="sidebar-group-row">
+                <button type="button" class="sidebar-item sidebar-group-main" data-view-key="cat:cat-templates">
+                  <span class="sidebar-item-label">Templates</span>
+                  <span class="sidebar-count" data-count-for="cat-templates">0</span>
+                </button>
+                <button
+                  id="toggle-templates-sub"
+                  type="button"
+                  class="sidebar-expand-btn"
+                  aria-expanded="true"
+                  aria-controls="sidebar-templates-sublist"
+                  aria-label="Collapse Templates subcategories"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+              <ul id="sidebar-templates-sublist" class="sidebar-sublist" role="list">
+                <li>
+                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-school-forms">
+                    <span class="sidebar-item-label">School Forms (SFs)</span>
+                    <span class="sidebar-count" data-count-for="sub-school-forms">0</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-eclass-record">
+                    <span class="sidebar-item-label">eClass Record</span>
+                    <span class="sidebar-count" data-count-for="sub-eclass-record">0</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-exam-tos">
+                    <span class="sidebar-item-label">Exam and TOS</span>
+                    <span class="sidebar-count" data-count-for="sub-exam-tos">0</span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="sidebar-subitem" data-view-key="sub:cat-templates:sub-admin-forms">
+                    <span class="sidebar-item-label">Admin Forms</span>
+                    <span class="sidebar-count" data-count-for="sub-admin-forms">0</span>
+                  </button>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <button type="button" class="sidebar-item" data-view-key="cat:cat-downloads">
+                <span class="sidebar-item-label">Downloads</span>
+                <span class="sidebar-count" data-count-for="cat-downloads">0</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </aside>
 
-      <div id="portal-tabs" class="tabs">
-        <div class="tablist-wrap">
-          <div
-            id="category-tablist"
-            class="tablist scroller"
-            {...({ focusgroup: 'tablist nomemory' } as any)}
-            aria-label="Resource categories"
-          >
-            <button type="button" id="tab-quick" class="tab-btn" aria-selected="true" {...({ focusgroupstart: '' } as any)}>
-              <span aria-hidden="true">⭐</span>
-              <span>Quick Access</span>
-              <span class="tab-count" data-count-for="quick">0</span>
-            </button>
-            <button type="button" id="tab-all" class="tab-btn" aria-selected="false">
-              <span>All Resources</span>
-              <span class="tab-count" data-count-for="all">0</span>
-            </button>
-            <button type="button" id="tab-submissions" class="tab-btn" aria-selected="false">
-              <span>Submission Links</span>
-              <span class="tab-count" data-count-for="cat-submissions">0</span>
-            </button>
-            <button type="button" id="tab-templates" class="tab-btn" aria-selected="false">
-              <span>Templates</span>
-              <span class="tab-count" data-count-for="cat-templates">0</span>
-            </button>
-            <button type="button" id="tab-downloads" class="tab-btn" aria-selected="false">
-              <span>Downloads</span>
-              <span class="tab-count" data-count-for="cat-downloads">0</span>
-            </button>
-          </div>
+      <section class="portal-content" aria-labelledby="active-view-heading">
+        <div class="content-header">
+          <h2 id="active-view-heading" class="content-heading">⭐ Quick Access</h2>
+          <p id="active-view-subtitle" class="content-subtitle">Pinned links and most-used school files</p>
         </div>
-
-        <div id="category-panels" class="tab-panels">
-          <div role="tabpanel" aria-labelledby="tab-quick" class="tab-panel" data-category-id="quick">
-            <div class="panel-inner">
-              <ul class="card-grid" role="list" data-list-for="quick"></ul>
-            </div>
-          </div>
-          <div role="tabpanel" aria-labelledby="tab-all" class="tab-panel" data-category-id="all" hidden="until-found">
-            <div class="panel-inner">
-              <ul class="card-grid" role="list" data-list-for="all"></ul>
-            </div>
-          </div>
-          <div role="tabpanel" aria-labelledby="tab-submissions" class="tab-panel" data-category-id="cat-submissions" hidden="until-found">
-            <div class="panel-inner">
-              <ul class="card-grid" role="list" data-list-for="cat-submissions"></ul>
-            </div>
-          </div>
-          <div role="tabpanel" aria-labelledby="tab-templates" class="tab-panel" data-category-id="cat-templates" hidden="until-found">
-            <div class="panel-inner">
-              <div
-                class="subcat-filter"
-                role="group"
-                aria-label="Filter Templates by subcategory"
-                data-subcat-filter-for="cat-templates"
-                hidden
-              ></div>
-              <ul class="card-grid" role="list" data-list-for="cat-templates"></ul>
-            </div>
-          </div>
-          <div role="tabpanel" aria-labelledby="tab-downloads" class="tab-panel" data-category-id="cat-downloads" hidden="until-found">
-            <div class="panel-inner">
-              <ul class="card-grid" role="list" data-list-for="cat-downloads"></ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+        <ul id="portal-resources-list" class="card-grid" role="list"></ul>
+      </section>
+    </div>
   </main>
 
   <!-- Full Screenshot Lightbox Modal (<dialog closedby="any"> per modern-web-guidance: dialog) -->
@@ -163,7 +193,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <script>
     import type { Category, PortalPayload, Resource, Subcategory } from '@school-portal/shared';
     import { fetchPortal, formatFileSize, getVanityDownloadUrl, resolveApiAssetUrl } from '../lib/api';
-    import { initTabs } from '../lib/tabs';
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
     const defaultBrandIcon = document.getElementById('default-brand-icon') as unknown as SVGSVGElement;
@@ -178,7 +207,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const clearSearchBtn = document.getElementById('clear-search-btn') as HTMLButtonElement;
     const searchStatusEl = document.getElementById('search-status') as HTMLParagraphElement;
     const portalErrorEl = document.getElementById('portal-error') as HTMLDivElement;
-    const tabsContainer = document.getElementById('portal-tabs') as HTMLDivElement;
+
+    const sidebarNav = document.getElementById('portal-sidebar-nav') as HTMLElement;
+    const toggleTemplatesBtn = document.getElementById('toggle-templates-sub') as HTMLButtonElement;
+    const templatesSublist = document.getElementById('sidebar-templates-sublist') as HTMLUListElement;
+    const activeViewHeading = document.getElementById('active-view-heading') as HTMLHeadingElement;
+    const activeViewSubtitle = document.getElementById('active-view-subtitle') as HTMLParagraphElement;
+    const resourcesListEl = document.getElementById('portal-resources-list') as HTMLUListElement;
 
     const previewDialog = document.getElementById('preview-dialog') as HTMLDialogElement;
     const previewDialogTitle = document.getElementById('preview-dialog-title') as HTMLHeadingElement;
@@ -231,11 +266,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       previewDialog.showModal();
     }
 
-    const tabsController = initTabs(tabsContainer);
-
     let portalData: PortalPayload | null = null;
     let searchAnnounceTimer: number | undefined;
-    const selectedSubcategoryByCategory = new Map<string, string>();
+    let activeViewKey = 'quick';
+
+    toggleTemplatesBtn.addEventListener('click', () => {
+      const expanded = toggleTemplatesBtn.getAttribute('aria-expanded') === 'true';
+      const nextExpanded = !expanded;
+      toggleTemplatesBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+      toggleTemplatesBtn.setAttribute(
+        'aria-label',
+        nextExpanded ? 'Collapse Templates subcategories' : 'Expand Templates subcategories'
+      );
+      templatesSublist.hidden = !nextExpanded;
+    });
+
+    sidebarNav.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-view-key]');
+      if (!btn || !sidebarNav.contains(btn)) return;
+      const key = btn.dataset.viewKey;
+      if (!key) return;
+      activeViewKey = key;
+      renderPortal(searchInput.value, false);
+    });
 
     function createResourceCard(
       resource: Resource,
@@ -401,6 +454,43 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       return li;
     }
 
+    function syncTemplatesSubmenuItems(subcategories: Subcategory[]): void {
+      const templateSubs = subcategories.filter((s) => s.categoryId === 'cat-templates');
+      if (templateSubs.length === 0) return;
+
+      const items = templateSubs.map((sub) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sidebar-subitem';
+        btn.dataset.viewKey = `sub:cat-templates:${sub.id}`;
+
+        const label = document.createElement('span');
+        label.className = 'sidebar-item-label';
+        label.textContent = sub.name;
+
+        const count = document.createElement('span');
+        count.className = 'sidebar-count';
+        count.dataset.countFor = sub.id;
+        count.textContent = '0';
+
+        btn.append(label, count);
+        li.append(btn);
+        return li;
+      });
+      templatesSublist.replaceChildren(...items);
+    }
+
+    function updateSidebarActiveState(): void {
+      sidebarNav.querySelectorAll<HTMLButtonElement>('[data-view-key]').forEach((btn) => {
+        if (btn.dataset.viewKey === activeViewKey) {
+          btn.setAttribute('aria-current', 'true');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      });
+    }
+
     function renderPortal(query: string, announceStatus = false): void {
       if (!portalData) return;
 
@@ -422,132 +512,100 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         );
       });
 
-      // Render Quick Access (pinned) tab
       const pinned = filtered.filter((r) => r.isPinned);
-      const quickList = document.querySelector<HTMLUListElement>('[data-list-for="quick"]');
-      const quickCount = document.querySelector<HTMLSpanElement>('[data-count-for="quick"]');
-      if (quickCount) quickCount.textContent = String(pinned.length);
-      if (quickList) {
-        if (pinned.length === 0) {
-          quickList.replaceChildren(
-            createEmptyCard(
-              normalized
-                ? `No Quick Access items matched "${query.trim()}".`
-                : 'No items are pinned to Quick Access yet.'
-            )
-          );
-        } else {
-          quickList.replaceChildren(...pinned.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
-        }
-      }
 
-      // Render All Resources tab (excluding Quick Access pinned items)
-      const nonPinned = filtered.filter((r) => !r.isPinned);
-      const allList = document.querySelector<HTMLUListElement>('[data-list-for="all"]');
-      const allCount = document.querySelector<HTMLSpanElement>('[data-count-for="all"]');
-      if (allCount) allCount.textContent = String(nonPinned.length);
-      if (allList) {
-        if (nonPinned.length === 0) {
-          allList.replaceChildren(
-            createEmptyCard(
-              normalized
-                ? `No other resources matched "${query.trim()}". Check Quick Access or try a different word.`
-                : 'No additional resources yet.'
-            )
-          );
-        } else {
-          allList.replaceChildren(...nonPinned.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
-        }
-      }
+      // Update sidebar counts
+      const setCount = (key: string, value: number) => {
+        const el = sidebarNav.querySelector<HTMLSpanElement>(`[data-count-for="${CSS.escape(key)}"]`);
+        if (el) el.textContent = String(value);
+      };
+      setCount('quick', pinned.length);
+      setCount('all', filtered.length);
 
-      if (normalized) {
-        const selectedTabId = tabsContainer.querySelector<HTMLButtonElement>('.tab-btn[aria-selected="true"]')?.id;
-        if (selectedTabId === 'tab-quick' && pinned.length === 0 && nonPinned.length > 0) {
-          tabsController.selectById('tab-all');
-        } else if (selectedTabId === 'tab-all' && nonPinned.length === 0 && pinned.length > 0) {
-          tabsController.selectById('tab-quick');
-        }
-      }
-
-      // Render each category tab (with optional subcategory filter bar)
       for (const cat of portalData.categories) {
         const catItems = filtered.filter((r) => r.categoryId === cat.id);
-        const countEl = document.querySelector<HTMLSpanElement>(`[data-count-for="${CSS.escape(cat.id)}"]`);
-        const listEl = document.querySelector<HTMLUListElement>(`[data-list-for="${CSS.escape(cat.id)}"]`);
-        const filterBar = document.querySelector<HTMLDivElement>(
-          `[data-subcat-filter-for="${CSS.escape(cat.id)}"]`
+        setCount(cat.id, catItems.length);
+      }
+      for (const sub of subcategories) {
+        const subItems = filtered.filter((r) => r.categoryId === sub.categoryId && r.subcategoryId === sub.id);
+        setCount(sub.id, subItems.length);
+      }
+
+      const resolveItemsForView = (viewKey: string): { heading: string; subtitle: string; items: Resource[]; emptyText: string } => {
+        if (viewKey === 'quick') {
+          return {
+            heading: '⭐ Quick Access',
+            subtitle: 'Pinned links and most-used school files',
+            items: pinned,
+            emptyText: normalized
+              ? `No Quick Access items matched "${query.trim()}".`
+              : 'No items are pinned to Quick Access yet.',
+          };
+        }
+        if (viewKey === 'all') {
+          return {
+            heading: 'All Resources',
+            subtitle: 'All school links, templates, and downloads',
+            items: filtered,
+            emptyText: normalized
+              ? `No resources matched "${query.trim()}". Try a different word or clear search.`
+              : 'No resources have been added yet.',
+          };
+        }
+        if (viewKey.startsWith('cat:')) {
+          const catId = viewKey.slice('cat:'.length);
+          const cat = categoryMap.get(catId);
+          const items = filtered.filter((r) => r.categoryId === catId);
+          const name = cat?.name || 'Category';
+          return {
+            heading: name,
+            subtitle: cat?.description || `All items in ${name}`,
+            items,
+            emptyText: normalized
+              ? `No ${name.toLowerCase()} matched "${query.trim()}".`
+              : `No ${name.toLowerCase()} available yet.`,
+          };
+        }
+        if (viewKey.startsWith('sub:')) {
+          const [, catId, subId] = viewKey.split(':');
+          const cat = categoryMap.get(catId);
+          const sub = subcategoryMap.get(subId);
+          const items = filtered.filter((r) => r.categoryId === catId && r.subcategoryId === subId);
+          const subName = sub?.name || 'Subcategory';
+          return {
+            heading: cat ? `${cat.name} — ${subName}` : subName,
+            subtitle: sub?.description || `Templates under ${subName}`,
+            items,
+            emptyText: normalized
+              ? `No ${subName} matched "${query.trim()}".`
+              : `No ${subName} available yet.`,
+          };
+        }
+        return {
+          heading: '⭐ Quick Access',
+          subtitle: 'Pinned links and most-used school files',
+          items: pinned,
+          emptyText: 'No items available yet.',
+        };
+      };
+
+      // During search, auto-switch away from an empty section to All Resources
+      let current = resolveItemsForView(activeViewKey);
+      if (normalized && current.items.length === 0 && filtered.length > 0) {
+        activeViewKey = 'all';
+        current = resolveItemsForView(activeViewKey);
+      }
+
+      updateSidebarActiveState();
+      activeViewHeading.textContent = current.heading;
+      activeViewSubtitle.textContent = current.subtitle;
+
+      if (current.items.length === 0) {
+        resourcesListEl.replaceChildren(createEmptyCard(current.emptyText));
+      } else {
+        resourcesListEl.replaceChildren(
+          ...current.items.map((r) => createResourceCard(r, categoryMap, subcategoryMap))
         );
-
-        if (countEl) countEl.textContent = String(catItems.length);
-
-        const catSubcats = subcategories.filter((sub) => sub.categoryId === cat.id);
-        let activeSubId = selectedSubcategoryByCategory.get(cat.id) || 'all';
-        if (activeSubId !== 'all' && !catSubcats.some((s) => s.id === activeSubId)) {
-          activeSubId = 'all';
-          selectedSubcategoryByCategory.set(cat.id, 'all');
-        }
-
-        if (filterBar) {
-          if (catSubcats.length > 0) {
-            filterBar.hidden = false;
-            const makeFilterBtn = (id: string, label: string, count: number): HTMLButtonElement => {
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'subcat-btn';
-              const isSelected = activeSubId === id;
-              btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-
-              const textSpan = document.createElement('span');
-              textSpan.textContent = label;
-              const badgeSpan = document.createElement('span');
-              badgeSpan.className = 'subcat-count';
-              badgeSpan.textContent = String(count);
-
-              btn.append(textSpan, badgeSpan);
-              btn.addEventListener('click', () => {
-                selectedSubcategoryByCategory.set(cat.id, id);
-                renderPortal(searchInput.value, false);
-              });
-              return btn;
-            };
-
-            const buttons: HTMLButtonElement[] = [
-              makeFilterBtn('all', `All ${cat.name}`, catItems.length),
-              ...catSubcats.map((sub) =>
-                makeFilterBtn(
-                  sub.id,
-                  sub.name,
-                  catItems.filter((item) => item.subcategoryId === sub.id).length
-                )
-              ),
-            ];
-            filterBar.replaceChildren(...buttons);
-          } else {
-            filterBar.hidden = true;
-            filterBar.replaceChildren();
-          }
-        }
-
-        const visibleItems =
-          activeSubId === 'all'
-            ? catItems
-            : catItems.filter((item) => item.subcategoryId === activeSubId);
-
-        if (listEl) {
-          if (visibleItems.length === 0) {
-            const activeSubName = activeSubId === 'all' ? '' : subcategoryMap.get(activeSubId)?.name || '';
-            const scopeLabel = activeSubName || cat.name.toLowerCase();
-            listEl.replaceChildren(
-              createEmptyCard(
-                normalized
-                  ? `No ${scopeLabel} matched "${query.trim()}".`
-                  : `No ${scopeLabel} available yet.`
-              )
-            );
-          } else {
-            listEl.replaceChildren(...visibleItems.map((r) => createResourceCard(r, categoryMap, subcategoryMap)));
-          }
-        }
       }
 
       const summary = normalized
@@ -562,8 +620,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       } else {
         searchStatusEl.textContent = summary;
       }
-
-      tabsController.refreshScrollHints();
     }
 
     function applyBrandLogo(logoUrl: string | null): void {
@@ -607,6 +663,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           announcementBanner.hidden = true;
         }
 
+        syncTemplatesSubmenuItems(portalData.subcategories || []);
         renderPortal(searchInput.value, false);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Could not connect to the school server.';
