@@ -8,9 +8,8 @@
   "theme_color": "#0f4c5c",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/favicon",
+      "sizes": "any"
     }
   ]
 }

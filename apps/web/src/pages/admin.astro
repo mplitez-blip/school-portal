@@ -912,6 +912,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       renderDailyTrendChart,
       renderTopResourcesChart,
     } from '../lib/admin-charts';
+    import { syncFaviconFromLogo } from '../lib/favicon';
     import { initAccessibleValidation } from '../lib/form-a11y';
     import { initTabs } from '../lib/tabs';
 
@@ -1468,6 +1469,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     function applyAdminHeaderLogo(logoUrl: string | null): void {
       const resolved = resolveApiAssetUrl(logoUrl);
+      syncFaviconFromLogo(resolved);
       if (resolved) {
         adminLogoImg.src = resolved;
         adminLogoImg.hidden = false;

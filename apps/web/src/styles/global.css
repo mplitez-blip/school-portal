@@ -135,10 +135,11 @@ body {
 }
 
 .brand-icon.has-logo {
-  background: #ffffff;
-  padding: 2px;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
 }
 
 .brand-logo {
@@ -146,7 +147,7 @@ body {
   height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 8px;
+  border-radius: 0;
 }
 
 .brand-title {
@@ -1634,8 +1635,11 @@ dialog.preview-dialog {
 }
 
 .logo-preview-frame.has-logo {
-  background: #ffffff;
-  padding: 4px;
+  background: transparent;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
 }
 
 .logo-preview-img {
@@ -1643,7 +1647,7 @@ dialog.preview-dialog {
   height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 10px;
+  border-radius: 0;
 }
 
 .logo-preview-title {

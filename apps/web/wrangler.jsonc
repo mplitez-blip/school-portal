@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/download/*"]
+    "run_worker_first": ["/download/*", "/favicon", "/favicon.ico"]
   },
   "services": [
     {

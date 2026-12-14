@@ -141,6 +141,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       recordResourceAccess,
       resolveApiAssetUrl,
     } from '../lib/api';
+    import { syncFaviconFromLogo } from '../lib/favicon';
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
     const defaultBrandIcon = document.getElementById('default-brand-icon') as unknown as SVGSVGElement;
@@ -725,6 +726,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     function applyBrandLogo(logoUrl: string | null): void {
       const resolved = resolveApiAssetUrl(logoUrl);
+      syncFaviconFromLogo(resolved);
       if (resolved) {
         schoolLogoImg.src = resolved;
         schoolLogoImg.hidden = false;
