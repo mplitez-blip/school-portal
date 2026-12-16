@@ -70,8 +70,27 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </div>
 
+  <div id="portal-admin-bar" class="portal-admin-bar" role="region" aria-label="Admin toolbar" hidden>
+    <div class="container portal-admin-bar-inner">
+      <div class="portal-admin-identity">
+        <span class="badge badge-admin-mode">Admin Mode</span>
+        <span id="portal-admin-user-label" class="portal-admin-user">Signed in as admin</span>
+      </div>
+      <div class="portal-admin-bar-actions">
+        <button id="bar-add-resource-btn" type="button" class="btn btn-primary btn-sm">+ Add Resource</button>
+        <button id="bar-add-category-btn" type="button" class="btn btn-secondary btn-sm">+ Category</button>
+        <button id="bar-toggle-edit-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="true">
+          Hide Edit Controls
+        </button>
+        <a href="/admin" class="btn btn-secondary btn-sm">Dashboard</a>
+        <button id="bar-sign-out-btn" type="button" class="btn btn-danger-outline btn-sm">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
   <main class="container">
     <div id="portal-error" class="status-msg status-error" role="alert" hidden></div>
+    <div id="portal-admin-status" class="status-msg" role="status" aria-live="polite" hidden></div>
 
     <div class="portal-workspace">
       <aside class="portal-sidebar">
@@ -90,13 +109,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               </button>
             </li>
           </ul>
+          <button id="sidebar-add-category-btn" type="button" class="btn btn-secondary btn-sm sidebar-add-cat-btn" hidden>
+            + Add Category
+          </button>
         </nav>
       </aside>
 
       <section class="portal-content" aria-labelledby="active-view-heading">
-        <div class="content-header">
-          <h2 id="active-view-heading" class="content-heading">🔥 Most Accessed</h2>
-          <p id="active-view-subtitle" class="content-subtitle">Most frequently opened links and downloaded files</p>
+        <div class="content-header content-header-row">
+          <div>
+            <h2 id="active-view-heading" class="content-heading">🔥 Most Accessed</h2>
+            <p id="active-view-subtitle" class="content-subtitle">Most frequently opened links and downloaded files</p>
+          </div>
+          <button id="content-add-resource-btn" type="button" class="btn btn-primary btn-sm" hidden>
+            + Add Resource
+          </button>
         </div>
         <ul id="portal-resources-list" class="card-grid" role="list"></ul>
       </section>
@@ -125,23 +152,202 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
   </dialog>
 
+  <!-- Inline Admin: Add / Edit Resource Modal -->
+  <dialog id="portal-resource-dialog" aria-labelledby="portal-res-dialog-title">
+    <h1 id="portal-res-dialog-title">Add Link or Upload File</h1>
+    <div id="portal-res-dialog-error" class="status-msg status-error" role="alert" hidden></div>
+
+    <form id="portal-res-form" method="POST">
+      <fieldset id="portal-res-type-group" class="choice-group">
+        <legend>Resource Type</legend>
+        <div class="choice-options">
+          <label class="choice-item" for="portal-res-type-link">
+            <input id="portal-res-type-link" type="radio" name="portalResourceType" value="link" checked />
+            <span>External Link</span>
+          </label>
+          <label class="choice-item" for="portal-res-type-file">
+            <input id="portal-res-type-file" type="radio" name="portalResourceType" value="file" />
+            <span>Upload File (up to 25 MB)</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="portal-res-category">Category <span aria-hidden="true">*</span></label>
+        <select id="portal-res-category" name="categoryId" class="select" required></select>
+      </div>
+
+      <div id="portal-res-subcat-group" class="field" hidden>
+        <label for="portal-res-subcategory">Subcategory (Optional)</label>
+        <select id="portal-res-subcategory" name="subcategoryId" class="select"></select>
+      </div>
+
+      <div class="field">
+        <label for="portal-res-title">Title <span aria-hidden="true">*</span></label>
+        <input
+          id="portal-res-title"
+          name="title"
+          type="text"
+          class="input"
+          minlength="2"
+          maxlength="140"
+          required
+          data-error="portal-res-title-error"
+        />
+        <div id="portal-res-title-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> Enter a title of at least 2 characters.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="portal-res-desc">Short Description (Optional)</label>
+        <input id="portal-res-desc" name="description" type="text" class="input" maxlength="300" />
+      </div>
+
+      <div id="portal-res-url-group" class="field">
+        <label for="portal-res-url">Web Link (URL) <span aria-hidden="true">*</span></label>
+        <input
+          id="portal-res-url"
+          name="url"
+          type="url"
+          class="input"
+          placeholder="https://..."
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          data-error="portal-res-url-error"
+        />
+        <div id="portal-res-url-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> Enter a valid link starting with https:// or http://.
+        </div>
+      </div>
+
+      <div id="portal-res-file-group" class="field" hidden>
+        <label id="portal-res-file-label" for="portal-res-file">Choose File to Upload <span aria-hidden="true">*</span></label>
+        <p id="portal-res-current-file" class="edit-file-current" hidden></p>
+        <input
+          id="portal-res-file"
+          name="file"
+          type="file"
+          class="input"
+          data-error="portal-res-file-error"
+        />
+        <div id="portal-res-file-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> <span id="portal-res-file-error-text">Please choose a file to upload (max 25 MB).</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="portal-res-thumb">Preview Screenshot (Optional)</label>
+        <div class="portal-thumb-picker-row">
+          <img id="portal-res-thumb-preview" class="admin-thumb-preview" width="76" height="58" alt="Screenshot preview" hidden />
+          <div style="flex: 1 1 200px; min-inline-size: 0;">
+            <input
+              id="portal-res-thumb"
+              name="thumbnail"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              class="input"
+              data-error="portal-res-thumb-error"
+            />
+            <p id="portal-res-thumb-status" class="hint" style="margin: 0.35rem 0 0;">
+              Optional PNG, JPG, or WebP screenshot (max 5 MB)
+            </p>
+          </div>
+          <button id="portal-res-thumb-clear" type="button" class="btn btn-danger-outline btn-sm" hidden>
+            Remove
+          </button>
+        </div>
+        <div id="portal-res-thumb-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> <span id="portal-res-thumb-error-text">Please choose a PNG, JPG, or WebP image up to 5 MB.</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="choice-item" for="portal-res-pinned">
+          <input id="portal-res-pinned" name="isPinned" type="checkbox" />
+          <span>Feature in "Most Accessed"</span>
+        </label>
+      </div>
+
+      <div class="dialog-actions">
+        <button id="portal-res-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="portal-res-save" type="submit" class="btn btn-primary">Add to Portal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Inline Admin: Add / Rename Category or Subcategory Modal -->
+  <dialog id="portal-taxonomy-dialog" aria-labelledby="portal-tax-dialog-title">
+    <h1 id="portal-tax-dialog-title">Add Category</h1>
+    <p id="portal-tax-context" class="panel-subtitle" style="margin: 0;" hidden></p>
+    <div id="portal-tax-error" class="status-msg status-error" role="alert" hidden></div>
+
+    <form id="portal-tax-form" method="POST">
+      <div class="field">
+        <label id="portal-tax-name-label" for="portal-tax-name">Category Name <span aria-hidden="true">*</span></label>
+        <input
+          id="portal-tax-name"
+          name="taxonomyName"
+          type="text"
+          class="input"
+          minlength="2"
+          maxlength="60"
+          required
+          data-error="portal-tax-name-error"
+        />
+        <div id="portal-tax-name-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> Enter a name of at least 2 characters.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="portal-tax-desc">Short Description (Optional)</label>
+        <input id="portal-tax-desc" name="taxonomyDescription" type="text" class="input" maxlength="200" />
+      </div>
+
+      <div class="dialog-actions">
+        <button id="portal-tax-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="portal-tax-save" type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Inline Admin: Delete Confirmation Modal -->
+  <dialog id="portal-delete-dialog" aria-labelledby="portal-del-title">
+    <h1 id="portal-del-title">Delete this item?</h1>
+    <p id="portal-del-message" style="margin: 0;"></p>
+    <form method="dialog" class="dialog-actions">
+      <button value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+      <button id="portal-del-confirm" value="confirm" class="btn btn-danger">Delete</button>
+    </form>
+  </dialog>
+
   <footer class="site-footer">
     <div class="container footer-inner">
       <span id="footer-school-name">School Teacher Portal</span>
-      <a href="/admin" class="footer-link">Admin Login</a>
+      <a id="footer-admin-link" href="/admin" class="footer-link">Admin Login</a>
     </div>
   </footer>
 
   <script>
     import type { Category, PortalPayload, Resource, Subcategory } from '../shared';
     import {
+      clearToken,
       fetchPortal,
       formatFileSize,
+      getSavedToken,
       getVanityDownloadUrl,
       recordResourceAccess,
       resolveApiAssetUrl,
+      verifyAdminSession,
     } from '../lib/api';
     import { syncFaviconFromLogo } from '../lib/favicon';
+    import { initAccessibleValidation } from '../lib/form-a11y';
+    import { createPortalAdminController } from '../lib/portal-admin';
+
+    initAccessibleValidation(document);
 
     const brandIconWrap = document.getElementById('brand-icon-wrap') as HTMLDivElement;
     const defaultBrandIcon = document.getElementById('default-brand-icon') as unknown as SVGSVGElement;
@@ -156,6 +362,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const clearSearchBtn = document.getElementById('clear-search-btn') as HTMLButtonElement;
     const searchStatusEl = document.getElementById('search-status') as HTMLParagraphElement;
     const portalErrorEl = document.getElementById('portal-error') as HTMLDivElement;
+    const portalAdminStatusEl = document.getElementById('portal-admin-status') as HTMLDivElement;
+    const portalAdminBar = document.getElementById('portal-admin-bar') as HTMLDivElement;
+    const portalAdminUserLabel = document.getElementById('portal-admin-user-label') as HTMLSpanElement;
+    const barAddResourceBtn = document.getElementById('bar-add-resource-btn') as HTMLButtonElement;
+    const barAddCategoryBtn = document.getElementById('bar-add-category-btn') as HTMLButtonElement;
+    const barToggleEditBtn = document.getElementById('bar-toggle-edit-btn') as HTMLButtonElement;
+    const barSignOutBtn = document.getElementById('bar-sign-out-btn') as HTMLButtonElement;
+    const sidebarAddCategoryBtn = document.getElementById('sidebar-add-category-btn') as HTMLButtonElement;
+    const contentAddResourceBtn = document.getElementById('content-add-resource-btn') as HTMLButtonElement;
+    const footerAdminLink = document.getElementById('footer-admin-link') as HTMLAnchorElement;
 
     const sidebarNav = document.getElementById('portal-sidebar-nav') as HTMLElement;
     const sidebarList = document.getElementById('sidebar-list') as HTMLUListElement;
@@ -227,8 +443,91 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     let portalData: PortalPayload | null = null;
     let searchAnnounceTimer: number | undefined;
+    let adminStatusTimer: number | undefined;
     let activeViewKey = 'trending';
     const collapsedCategoryIds = new Set<string>();
+
+    let adminToken: string | null = null;
+    let adminUsername: string | null = null;
+    let adminEditEnabled = true;
+    let sessionChecked = false;
+
+    type SidebarDragState =
+      | { kind: 'category'; id: string }
+      | { kind: 'subcategory'; categoryId: string; id: string };
+    let activeSidebarDrag: SidebarDragState | null = null;
+
+    function isAdminEditActive(): boolean {
+      return Boolean(adminToken && adminEditEnabled);
+    }
+
+    function showAdminBanner(message: string, kind: 'success' | 'error'): void {
+      window.clearTimeout(adminStatusTimer);
+      portalAdminStatusEl.textContent = message;
+      portalAdminStatusEl.className = `status-msg ${kind === 'success' ? 'status-success' : 'status-error'}`;
+      portalAdminStatusEl.hidden = false;
+      if (kind === 'success') {
+        adminStatusTimer = window.setTimeout(() => {
+          portalAdminStatusEl.hidden = true;
+        }, 4500);
+      }
+    }
+
+    function syncAdminChrome(): void {
+      const signedIn = Boolean(adminToken);
+      const editActive = isAdminEditActive();
+      portalAdminBar.hidden = !signedIn;
+      document.body.classList.toggle('is-admin-editing', editActive);
+      sidebarAddCategoryBtn.hidden = !editActive;
+      contentAddResourceBtn.hidden = !editActive;
+      footerAdminLink.textContent = signedIn ? 'Admin Dashboard' : 'Admin Login';
+
+      if (signedIn) {
+        portalAdminUserLabel.textContent = adminUsername ? `Signed in as ${adminUsername}` : 'Signed in as admin';
+        barToggleEditBtn.setAttribute('aria-pressed', editActive ? 'true' : 'false');
+        barToggleEditBtn.textContent = editActive ? 'Hide Edit Controls' : 'Show Edit Controls';
+      }
+    }
+
+    const adminController = createPortalAdminController({
+      getToken: () => adminToken,
+      getPortalData: () => portalData,
+      getActiveViewKey: () => activeViewKey,
+      setActiveViewKey: (viewKey) => {
+        activeViewKey = viewKey;
+      },
+      ensureCategoryExpanded: (categoryId) => {
+        collapsedCategoryIds.delete(categoryId);
+      },
+      reloadPortal: () => loadPortal(),
+      showBanner: showAdminBanner,
+    });
+
+    barAddResourceBtn.addEventListener('click', () => adminController.openAddResourceModal());
+    contentAddResourceBtn.addEventListener('click', () => adminController.openAddResourceModal());
+    barAddCategoryBtn.addEventListener('click', () => adminController.openTaxonomyModal({ kind: 'add-category' }));
+    sidebarAddCategoryBtn.addEventListener('click', () => adminController.openTaxonomyModal({ kind: 'add-category' }));
+
+    barToggleEditBtn.addEventListener('click', () => {
+      adminEditEnabled = !adminEditEnabled;
+      syncAdminChrome();
+      if (portalData) {
+        buildSidebarNav(portalData.categories || [], portalData.subcategories || []);
+        renderPortal(searchInput.value, false);
+      }
+    });
+
+    barSignOutBtn.addEventListener('click', () => {
+      clearToken();
+      adminToken = null;
+      adminUsername = null;
+      portalAdminStatusEl.hidden = true;
+      syncAdminChrome();
+      if (portalData) {
+        buildSidebarNav(portalData.categories || [], portalData.subcategories || []);
+        renderPortal(searchInput.value, false);
+      }
+    });
 
     sidebarNav.addEventListener('click', (e) => {
       const target = e.target as HTMLElement | null;
@@ -407,6 +706,38 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       }
 
       mainCol.append(actionWrap);
+
+      if (isAdminEditActive()) {
+        const adminRow = document.createElement('div');
+        adminRow.className = 'card-admin-bar';
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'btn-mini';
+        pinBtn.textContent = resource.isPinned ? 'Unpin' : '★ Pin';
+        pinBtn.setAttribute('aria-label', `${resource.isPinned ? 'Unpin' : 'Pin'} ${resource.title}`);
+        pinBtn.addEventListener('click', () => void adminController.togglePin(resource));
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-mini';
+        editBtn.textContent = 'Edit';
+        editBtn.setAttribute('aria-label', `Edit ${resource.title}`);
+        editBtn.addEventListener('click', () => adminController.openEditResourceModal(resource));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-mini btn-mini-danger';
+        delBtn.textContent = 'Delete';
+        delBtn.setAttribute('aria-label', `Delete ${resource.title}`);
+        delBtn.addEventListener('click', () =>
+          adminController.openDeleteModal({ kind: 'resource', item: resource })
+        );
+
+        adminRow.append(pinBtn, editBtn, delBtn);
+        mainCol.append(adminRow);
+      }
+
       li.append(mainCol);
 
       // Optional small manual PNG/JPG screenshot on the right side of the wide card
@@ -448,7 +779,34 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       return li;
     }
 
+    function clearSidebarDragIndicators(): void {
+      sidebarList
+        .querySelectorAll('.is-dragging, .drop-before, .drop-after')
+        .forEach((el) => el.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+    }
+
+    function computeSidebarReorderedIds(
+      currentIds: string[],
+      draggedId: string,
+      targetId: string,
+      placeAfter: boolean
+    ): string[] | null {
+      const fromIdx = currentIds.indexOf(draggedId);
+      const targetIdx = currentIds.indexOf(targetId);
+      if (fromIdx === -1 || targetIdx === -1 || fromIdx === targetIdx) return null;
+
+      const next = currentIds.filter((id) => id !== draggedId);
+      const insertBase = next.indexOf(targetId);
+      if (insertBase === -1) return null;
+      next.splice(placeAfter ? insertBase + 1 : insertBase, 0, draggedId);
+      if (next.every((id, idx) => id === currentIds[idx])) return null;
+      return next;
+    }
+
     function buildSidebarNav(categories: Category[], subcategories: Subcategory[]): void {
+      const editMode = isAdminEditActive();
+      const allResources = portalData?.resources || [];
+
       const createStaticItem = (viewKey: string, labelText: string, countKey: string, icon?: string): HTMLLIElement => {
         const li = document.createElement('li');
         const btn = document.createElement('button');
@@ -482,15 +840,64 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         createStaticItem('all', 'All Resources', 'all'),
       ];
 
-      for (const cat of categories) {
+      const categoryIds = categories.map((c) => c.id);
+
+      for (let catIdx = 0; catIdx < categories.length; catIdx += 1) {
+        const cat = categories[catIdx];
         const catSubs = subcategories.filter((s) => s.categoryId === cat.id);
-        if (catSubs.length === 0) {
+        const catSubIds = catSubs.map((s) => s.id);
+
+        if (catSubs.length === 0 && !editMode) {
           nodes.push(createStaticItem(`cat:${cat.id}`, cat.name, cat.id));
           continue;
         }
 
         const li = document.createElement('li');
         li.className = 'sidebar-group';
+
+        if (editMode && categories.length > 1) {
+          li.draggable = true;
+          li.addEventListener('dragstart', (e) => {
+            if (e.target !== li) return;
+            activeSidebarDrag = { kind: 'category', id: cat.id };
+            li.classList.add('is-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', cat.id);
+            }
+          });
+          li.addEventListener('dragover', (e) => {
+            if (activeSidebarDrag?.kind !== 'category' || activeSidebarDrag.id === cat.id) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const rect = li.getBoundingClientRect();
+            const placeAfter = e.clientY >= rect.top + rect.height / 2;
+            li.classList.toggle('drop-before', !placeAfter);
+            li.classList.toggle('drop-after', placeAfter);
+          });
+          li.addEventListener('dragleave', (e) => {
+            const related = e.relatedTarget as Node | null;
+            if (related && li.contains(related)) return;
+            li.classList.remove('drop-before', 'drop-after');
+          });
+          li.addEventListener('drop', (e) => {
+            if (activeSidebarDrag?.kind !== 'category' || activeSidebarDrag.id === cat.id) return;
+            e.preventDefault();
+            const rect = li.getBoundingClientRect();
+            const placeAfter = e.clientY >= rect.top + rect.height / 2;
+            const draggedId = activeSidebarDrag.id;
+            activeSidebarDrag = null;
+            clearSidebarDragIndicators();
+            const nextIds = computeSidebarReorderedIds(categoryIds, draggedId, cat.id, placeAfter);
+            if (nextIds) {
+              void adminController.saveCategoryOrder(nextIds);
+            }
+          });
+          li.addEventListener('dragend', () => {
+            activeSidebarDrag = null;
+            clearSidebarDragIndicators();
+          });
+        }
 
         const row = document.createElement('div');
         row.className = 'sidebar-group-row';
@@ -502,7 +909,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
         const mainLabel = document.createElement('span');
         mainLabel.className = 'sidebar-item-label';
-        mainLabel.textContent = cat.name;
+        if (editMode && categories.length > 1) {
+          const grip = document.createElement('span');
+          grip.className = 'sidebar-drag-grip';
+          grip.setAttribute('aria-hidden', 'true');
+          grip.textContent = '⋮⋮';
+          mainLabel.append(grip, document.createTextNode(cat.name));
+        } else {
+          mainLabel.textContent = cat.name;
+        }
 
         const mainCount = document.createElement('span');
         mainCount.className = 'sidebar-count';
@@ -510,64 +925,305 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         mainCount.textContent = '0';
 
         mainBtn.append(mainLabel, mainCount);
+        row.append(mainBtn);
 
         const sublistId = `sidebar-sublist-${cat.id}`;
         const isExpanded = !collapsedCategoryIds.has(cat.id);
 
-        const toggleBtn = document.createElement('button');
-        toggleBtn.type = 'button';
-        toggleBtn.className = 'sidebar-expand-btn';
-        toggleBtn.dataset.toggleCat = cat.id;
-        toggleBtn.dataset.catName = cat.name;
-        toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
-        toggleBtn.setAttribute('aria-controls', sublistId);
-        toggleBtn.setAttribute('aria-label', `${isExpanded ? 'Collapse' : 'Expand'} ${cat.name} subcategories`);
+        if (catSubs.length > 0) {
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'sidebar-expand-btn';
+          toggleBtn.dataset.toggleCat = cat.id;
+          toggleBtn.dataset.catName = cat.name;
+          toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+          toggleBtn.setAttribute('aria-controls', sublistId);
+          toggleBtn.setAttribute('aria-label', `${isExpanded ? 'Collapse' : 'Expand'} ${cat.name} subcategories`);
 
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('width', '16');
-        svg.setAttribute('height', '16');
-        svg.setAttribute('viewBox', '0 0 24 24');
-        svg.setAttribute('fill', 'none');
-        svg.setAttribute('stroke', 'currentColor');
-        svg.setAttribute('stroke-width', '2.5');
-        svg.setAttribute('stroke-linecap', 'round');
-        svg.setAttribute('stroke-linejoin', 'round');
-        svg.setAttribute('aria-hidden', 'true');
-        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-        poly.setAttribute('points', '6 9 12 15 18 9');
-        svg.append(poly);
-        toggleBtn.append(svg);
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', '16');
+          svg.setAttribute('height', '16');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '2.5');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          svg.setAttribute('aria-hidden', 'true');
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          poly.setAttribute('points', '6 9 12 15 18 9');
+          svg.append(poly);
+          toggleBtn.append(svg);
 
-        row.append(mainBtn, toggleBtn);
-
-        const sublist = document.createElement('ul');
-        sublist.id = sublistId;
-        sublist.className = 'sidebar-sublist';
-        sublist.setAttribute('role', 'list');
-        sublist.hidden = !isExpanded;
-
-        for (const sub of catSubs) {
-          const subLi = document.createElement('li');
-          const subBtn = document.createElement('button');
-          subBtn.type = 'button';
-          subBtn.className = 'sidebar-subitem';
-          subBtn.dataset.viewKey = `sub:${cat.id}:${sub.id}`;
-
-          const subLabel = document.createElement('span');
-          subLabel.className = 'sidebar-item-label';
-          subLabel.textContent = sub.name;
-
-          const subCount = document.createElement('span');
-          subCount.className = 'sidebar-count';
-          subCount.dataset.countFor = sub.id;
-          subCount.textContent = '0';
-
-          subBtn.append(subLabel, subCount);
-          subLi.append(subBtn);
-          sublist.append(subLi);
+          row.append(toggleBtn);
         }
 
-        li.append(row, sublist);
+        li.append(row);
+
+        if (editMode) {
+          const catBar = document.createElement('div');
+          catBar.className = 'sidebar-admin-bar';
+
+          if (categories.length > 1) {
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'sidebar-mini-btn';
+            upBtn.textContent = '↑';
+            upBtn.disabled = catIdx === 0;
+            upBtn.dataset.portalSort = `cat:${cat.id}:up`;
+            upBtn.title = `Move "${cat.name}" up`;
+            upBtn.setAttribute('aria-label', `Move category ${cat.name} up`);
+            upBtn.addEventListener('click', () => {
+              if (catIdx === 0) return;
+              const nextIds = categoryIds.slice();
+              [nextIds[catIdx - 1], nextIds[catIdx]] = [nextIds[catIdx], nextIds[catIdx - 1]];
+              void adminController.saveCategoryOrder(
+                nextIds,
+                catIdx - 1 === 0 ? `cat:${cat.id}:down` : `cat:${cat.id}:up`
+              );
+            });
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'sidebar-mini-btn';
+            downBtn.textContent = '↓';
+            downBtn.disabled = catIdx === categories.length - 1;
+            downBtn.dataset.portalSort = `cat:${cat.id}:down`;
+            downBtn.title = `Move "${cat.name}" down`;
+            downBtn.setAttribute('aria-label', `Move category ${cat.name} down`);
+            downBtn.addEventListener('click', () => {
+              if (catIdx >= categories.length - 1) return;
+              const nextIds = categoryIds.slice();
+              [nextIds[catIdx], nextIds[catIdx + 1]] = [nextIds[catIdx + 1], nextIds[catIdx]];
+              void adminController.saveCategoryOrder(
+                nextIds,
+                catIdx + 1 === categories.length - 1 ? `cat:${cat.id}:up` : `cat:${cat.id}:down`
+              );
+            });
+
+            catBar.append(upBtn, downBtn);
+          }
+
+          const addSubBtn = document.createElement('button');
+          addSubBtn.type = 'button';
+          addSubBtn.className = 'sidebar-mini-btn';
+          addSubBtn.textContent = '+ Sub';
+          addSubBtn.title = `Add subcategory under "${cat.name}"`;
+          addSubBtn.setAttribute('aria-label', `Add subcategory under ${cat.name}`);
+          addSubBtn.addEventListener('click', () =>
+            adminController.openTaxonomyModal({ kind: 'add-subcategory', parent: cat })
+          );
+
+          const renameCatBtn = document.createElement('button');
+          renameCatBtn.type = 'button';
+          renameCatBtn.className = 'sidebar-mini-btn';
+          renameCatBtn.textContent = 'Rename';
+          renameCatBtn.setAttribute('aria-label', `Rename category ${cat.name}`);
+          renameCatBtn.addEventListener('click', () =>
+            adminController.openTaxonomyModal({ kind: 'rename-category', item: cat })
+          );
+
+          const delCatBtn = document.createElement('button');
+          delCatBtn.type = 'button';
+          delCatBtn.className = 'sidebar-mini-btn sidebar-mini-btn-danger';
+          delCatBtn.textContent = 'Delete';
+          delCatBtn.setAttribute('aria-label', `Delete category ${cat.name}`);
+          delCatBtn.addEventListener('click', () => {
+            const catItemCount = allResources.filter((r) => r.categoryId === cat.id).length;
+            if (catItemCount > 0) {
+              showAdminBanner(
+                `Cannot delete "${cat.name}" while it still has ${catItemCount} ${catItemCount === 1 ? 'item' : 'items'}. Move or delete those items first.`,
+                'error'
+              );
+              return;
+            }
+            adminController.openDeleteModal({ kind: 'category', item: cat });
+          });
+
+          catBar.append(addSubBtn, renameCatBtn, delCatBtn);
+          li.append(catBar);
+        }
+
+        if (catSubs.length > 0) {
+          const sublist = document.createElement('ul');
+          sublist.id = sublistId;
+          sublist.className = 'sidebar-sublist';
+          sublist.setAttribute('role', 'list');
+          sublist.hidden = !isExpanded;
+
+          for (let subIdx = 0; subIdx < catSubs.length; subIdx += 1) {
+            const sub = catSubs[subIdx];
+            const subLi = document.createElement('li');
+            subLi.className = 'sidebar-subentry';
+
+            if (editMode && catSubs.length > 1) {
+              subLi.draggable = true;
+              subLi.addEventListener('dragstart', (e) => {
+                e.stopPropagation();
+                activeSidebarDrag = { kind: 'subcategory', categoryId: cat.id, id: sub.id };
+                subLi.classList.add('is-dragging');
+                if (e.dataTransfer) {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', sub.id);
+                }
+              });
+              subLi.addEventListener('dragover', (e) => {
+                if (
+                  activeSidebarDrag?.kind !== 'subcategory' ||
+                  activeSidebarDrag.categoryId !== cat.id ||
+                  activeSidebarDrag.id === sub.id
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                const rect = subLi.getBoundingClientRect();
+                const placeAfter = e.clientY >= rect.top + rect.height / 2;
+                subLi.classList.toggle('drop-before', !placeAfter);
+                subLi.classList.toggle('drop-after', placeAfter);
+              });
+              subLi.addEventListener('dragleave', (e) => {
+                const related = e.relatedTarget as Node | null;
+                if (related && subLi.contains(related)) return;
+                subLi.classList.remove('drop-before', 'drop-after');
+              });
+              subLi.addEventListener('drop', (e) => {
+                if (
+                  activeSidebarDrag?.kind !== 'subcategory' ||
+                  activeSidebarDrag.categoryId !== cat.id ||
+                  activeSidebarDrag.id === sub.id
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                const rect = subLi.getBoundingClientRect();
+                const placeAfter = e.clientY >= rect.top + rect.height / 2;
+                const draggedId = activeSidebarDrag.id;
+                activeSidebarDrag = null;
+                clearSidebarDragIndicators();
+                const nextIds = computeSidebarReorderedIds(catSubIds, draggedId, sub.id, placeAfter);
+                if (nextIds) {
+                  void adminController.saveSubcategoryOrder(cat.id, cat.name, nextIds);
+                }
+              });
+              subLi.addEventListener('dragend', (e) => {
+                e.stopPropagation();
+                activeSidebarDrag = null;
+                clearSidebarDragIndicators();
+              });
+            }
+
+            const subBtn = document.createElement('button');
+            subBtn.type = 'button';
+            subBtn.className = 'sidebar-subitem';
+            subBtn.dataset.viewKey = `sub:${cat.id}:${sub.id}`;
+
+            const subLabel = document.createElement('span');
+            subLabel.className = 'sidebar-item-label';
+            if (editMode && catSubs.length > 1) {
+              const subGrip = document.createElement('span');
+              subGrip.className = 'sidebar-drag-grip';
+              subGrip.setAttribute('aria-hidden', 'true');
+              subGrip.textContent = '⋮⋮';
+              subLabel.append(subGrip, document.createTextNode(sub.name));
+            } else {
+              subLabel.textContent = sub.name;
+            }
+
+            const subCount = document.createElement('span');
+            subCount.className = 'sidebar-count';
+            subCount.dataset.countFor = sub.id;
+            subCount.textContent = '0';
+
+            subBtn.append(subLabel, subCount);
+            subLi.append(subBtn);
+
+            if (editMode) {
+              const subBar = document.createElement('div');
+              subBar.className = 'sidebar-admin-bar';
+
+              if (catSubs.length > 1) {
+                const subUpBtn = document.createElement('button');
+                subUpBtn.type = 'button';
+                subUpBtn.className = 'sidebar-mini-btn';
+                subUpBtn.textContent = '↑';
+                subUpBtn.disabled = subIdx === 0;
+                subUpBtn.dataset.portalSort = `sub:${sub.id}:up`;
+                subUpBtn.title = `Move "${sub.name}" up`;
+                subUpBtn.setAttribute('aria-label', `Move subcategory ${sub.name} up`);
+                subUpBtn.addEventListener('click', () => {
+                  if (subIdx === 0) return;
+                  const nextIds = catSubIds.slice();
+                  [nextIds[subIdx - 1], nextIds[subIdx]] = [nextIds[subIdx], nextIds[subIdx - 1]];
+                  void adminController.saveSubcategoryOrder(
+                    cat.id,
+                    cat.name,
+                    nextIds,
+                    subIdx - 1 === 0 ? `sub:${sub.id}:down` : `sub:${sub.id}:up`
+                  );
+                });
+
+                const subDownBtn = document.createElement('button');
+                subDownBtn.type = 'button';
+                subDownBtn.className = 'sidebar-mini-btn';
+                subDownBtn.textContent = '↓';
+                subDownBtn.disabled = subIdx === catSubs.length - 1;
+                subDownBtn.dataset.portalSort = `sub:${sub.id}:down`;
+                subDownBtn.title = `Move "${sub.name}" down`;
+                subDownBtn.setAttribute('aria-label', `Move subcategory ${sub.name} down`);
+                subDownBtn.addEventListener('click', () => {
+                  if (subIdx >= catSubs.length - 1) return;
+                  const nextIds = catSubIds.slice();
+                  [nextIds[subIdx], nextIds[subIdx + 1]] = [nextIds[subIdx + 1], nextIds[subIdx]];
+                  void adminController.saveSubcategoryOrder(
+                    cat.id,
+                    cat.name,
+                    nextIds,
+                    subIdx + 1 === catSubs.length - 1 ? `sub:${sub.id}:up` : `sub:${sub.id}:down`
+                  );
+                });
+
+                subBar.append(subUpBtn, subDownBtn);
+              }
+
+              const renameSubBtn = document.createElement('button');
+              renameSubBtn.type = 'button';
+              renameSubBtn.className = 'sidebar-mini-btn';
+              renameSubBtn.textContent = 'Rename';
+              renameSubBtn.setAttribute('aria-label', `Rename subcategory ${sub.name}`);
+              renameSubBtn.addEventListener('click', () =>
+                adminController.openTaxonomyModal({
+                  kind: 'rename-subcategory',
+                  item: sub,
+                  parentName: cat.name,
+                })
+              );
+
+              const delSubBtn = document.createElement('button');
+              delSubBtn.type = 'button';
+              delSubBtn.className = 'sidebar-mini-btn sidebar-mini-btn-danger';
+              delSubBtn.textContent = 'Delete';
+              delSubBtn.setAttribute('aria-label', `Delete subcategory ${sub.name}`);
+              delSubBtn.addEventListener('click', () =>
+                adminController.openDeleteModal({
+                  kind: 'subcategory',
+                  item: sub,
+                  parentName: cat.name,
+                })
+              );
+
+              subBar.append(renameSubBtn, delSubBtn);
+              subLi.append(subBar);
+            }
+
+            sublist.append(subLi);
+          }
+
+          li.append(sublist);
+        }
+
         nodes.push(li);
       }
 
@@ -747,7 +1403,24 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     async function loadPortal(): Promise<void> {
       try {
         portalErrorEl.hidden = true;
-        portalData = await fetchPortal();
+        if (!sessionChecked) {
+          sessionChecked = true;
+          const saved = getSavedToken();
+          const [portal, session] = await Promise.all([
+            fetchPortal(),
+            saved ? verifyAdminSession(saved).catch(() => null) : Promise.resolve(null),
+          ]);
+          portalData = portal;
+          if (saved && session) {
+            adminToken = saved;
+            adminUsername = session.user.username;
+          } else if (saved) {
+            clearToken();
+          }
+          syncAdminChrome();
+        } else {
+          portalData = await fetchPortal();
+        }
 
         const { settings } = portalData;
         applyBrandLogo(settings.logoUrl);
