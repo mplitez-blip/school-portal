@@ -7,6 +7,8 @@ import {
   CreateLinkResourceInputSchema,
   CreateSubcategoryInputSchema,
   LoginInputSchema,
+  ReorderCategoriesInputSchema,
+  ReorderSubcategoriesInputSchema,
   UpdateCategoryInputSchema,
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
@@ -707,6 +709,57 @@ app.post('/api/admin/categories', async (c) => {
   );
 });
 
+// Admin: Reorder categories
+app.patch('/api/admin/categories/reorder', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = ReorderCategoriesInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid category order.' }, 400);
+  }
+
+  const uniqueIds = new Set(parsed.data.ids);
+  if (uniqueIds.size !== parsed.data.ids.length) {
+    return c.json({ error: 'Duplicate category IDs are not allowed.' }, 400);
+  }
+
+  const existingRes = await c.env.DB.prepare(
+    'SELECT id FROM categories ORDER BY sort_order ASC, name ASC'
+  ).all<{ id: string }>();
+  const existingIds = (existingRes.results ?? []).map((r) => r.id);
+  const existingSet = new Set(existingIds);
+
+  for (const id of parsed.data.ids) {
+    if (!existingSet.has(id)) {
+      return c.json({ error: 'One or more categories no longer exist.' }, 400);
+    }
+  }
+
+  const orderedIds = [
+    ...parsed.data.ids,
+    ...existingIds.filter((id) => !uniqueIds.has(id)),
+  ];
+
+  await c.env.DB.batch(
+    orderedIds.map((id, idx) =>
+      c.env.DB.prepare('UPDATE categories SET sort_order = ? WHERE id = ?').bind(idx + 1, id)
+    )
+  );
+
+  const updatedRes = await c.env.DB.prepare(
+    'SELECT id, slug, name, description, sort_order FROM categories ORDER BY sort_order ASC, name ASC'
+  ).all<{ id: string; slug: string; name: string; description: string; sort_order: number }>();
+
+  return c.json({
+    categories: (updatedRes.results ?? []).map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      sortOrder: row.sort_order,
+    })),
+  });
+});
+
 // Admin: Rename / update category
 app.patch('/api/admin/categories/:id', async (c) => {
   const id = c.req.param('id');
@@ -828,6 +881,80 @@ app.post('/api/admin/subcategories', async (c) => {
     },
     201
   );
+});
+
+// Admin: Reorder subcategories within a parent category
+app.patch('/api/admin/subcategories/reorder', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = ReorderSubcategoriesInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid subcategory order.' }, 400);
+  }
+
+  const uniqueIds = new Set(parsed.data.ids);
+  if (uniqueIds.size !== parsed.data.ids.length) {
+    return c.json({ error: 'Duplicate subcategory IDs are not allowed.' }, 400);
+  }
+
+  const parent = await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?')
+    .bind(parsed.data.categoryId)
+    .first<{ id: string }>();
+  if (!parent) {
+    return c.json({ error: 'Parent category not found.' }, 404);
+  }
+
+  const existingRes = await c.env.DB.prepare(
+    'SELECT id FROM subcategories WHERE category_id = ? ORDER BY sort_order ASC, name ASC'
+  )
+    .bind(parsed.data.categoryId)
+    .all<{ id: string }>();
+  const existingIds = (existingRes.results ?? []).map((r) => r.id);
+  const existingSet = new Set(existingIds);
+
+  for (const id of parsed.data.ids) {
+    if (!existingSet.has(id)) {
+      return c.json({ error: 'One or more subcategories do not belong to the chosen category.' }, 400);
+    }
+  }
+
+  const orderedIds = [
+    ...parsed.data.ids,
+    ...existingIds.filter((id) => !uniqueIds.has(id)),
+  ];
+
+  await c.env.DB.batch(
+    orderedIds.map((id, idx) =>
+      c.env.DB.prepare('UPDATE subcategories SET sort_order = ? WHERE id = ? AND category_id = ?').bind(
+        idx + 1,
+        id,
+        parsed.data.categoryId
+      )
+    )
+  );
+
+  const updatedRes = await c.env.DB.prepare(
+    'SELECT id, category_id, slug, name, description, sort_order FROM subcategories WHERE category_id = ? ORDER BY sort_order ASC, name ASC'
+  )
+    .bind(parsed.data.categoryId)
+    .all<{
+      id: string;
+      category_id: string;
+      slug: string;
+      name: string;
+      description: string;
+      sort_order: number;
+    }>();
+
+  return c.json({
+    subcategories: (updatedRes.results ?? []).map((row) => ({
+      id: row.id,
+      categoryId: row.category_id,
+      slug: row.slug,
+      name: row.name,
+      description: row.description,
+      sortOrder: row.sort_order,
+    })),
+  });
 });
 
 // Admin: Rename / update subcategory

@@ -329,6 +329,22 @@ export async function updateCategory(
   return (await res.json()) as { category: Category };
 }
 
+export async function reorderCategories(
+  token: string,
+  ids: string[]
+): Promise<{ categories: Category[] }> {
+  const res = await fetch(`${API_URL}/api/admin/categories/reorder`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { categories: Category[] };
+}
+
 export async function deleteCategory(token: string, id: string): Promise<void> {
   const res = await fetch(`${API_URL}/api/admin/categories/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -370,6 +386,23 @@ export async function updateSubcategory(
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as { subcategory: Subcategory };
+}
+
+export async function reorderSubcategories(
+  token: string,
+  categoryId: string,
+  ids: string[]
+): Promise<{ subcategories: Subcategory[] }> {
+  const res = await fetch(`${API_URL}/api/admin/subcategories/reorder`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ categoryId, ids }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { subcategories: Subcategory[] };
 }
 
 export async function deleteSubcategory(token: string, id: string): Promise<void> {

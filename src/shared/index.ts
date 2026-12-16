@@ -143,6 +143,17 @@ export const UpdateSubcategoryInputSchema = z.object({
 });
 export type UpdateSubcategoryInput = z.infer<typeof UpdateSubcategoryInputSchema>;
 
+export const ReorderCategoriesInputSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, 'At least one category ID is required.'),
+});
+export type ReorderCategoriesInput = z.infer<typeof ReorderCategoriesInputSchema>;
+
+export const ReorderSubcategoriesInputSchema = z.object({
+  categoryId: z.string().min(1, 'Parent category ID is required.'),
+  ids: z.array(z.string().min(1)).min(1, 'At least one subcategory ID is required.'),
+});
+export type ReorderSubcategoriesInput = z.infer<typeof ReorderSubcategoriesInputSchema>;
+
 export const DailyAccessPointSchema = z.object({
   date: z.string(),
   downloads: z.number().int().nonnegative(),

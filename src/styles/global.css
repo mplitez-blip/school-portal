@@ -1767,6 +1767,7 @@ fieldset.choice-group legend {
 
 /* Admin Categories & Subcategories Manager */
 .admin-cat-card {
+  position: relative;
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: var(--radius-md);
@@ -1774,6 +1775,7 @@ fieldset.choice-group legend {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .admin-cat-header {
@@ -1782,6 +1784,14 @@ fieldset.choice-group legend {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.admin-cat-leading {
+  flex: 1 1 260px;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .admin-subcat-list {
@@ -1795,6 +1805,7 @@ fieldset.choice-group legend {
 }
 
 .admin-subcat-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1803,6 +1814,7 @@ fieldset.choice-group legend {
   padding: 0.4rem 0.65rem;
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
 }
 
 .admin-subcat-info {
@@ -1815,6 +1827,45 @@ fieldset.choice-group legend {
 .admin-subcat-name {
   font-weight: 600;
   color: var(--ink);
+}
+
+.drag-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.15rem;
+  color: var(--border-strong);
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: -0.15em;
+  cursor: grab;
+  user-select: none;
+}
+
+.admin-cat-card[draggable="true"]:active .drag-handle,
+.admin-subcat-row[draggable="true"]:active .drag-handle {
+  cursor: grabbing;
+}
+
+.admin-cat-card.is-dragging,
+.admin-subcat-row.is-dragging {
+  opacity: 0.45;
+}
+
+.admin-cat-card.drop-before,
+.admin-subcat-row.drop-before {
+  box-shadow: 0 -4px 0 0 var(--accent);
+}
+
+.admin-cat-card.drop-after,
+.admin-subcat-row.drop-after {
+  box-shadow: 0 4px 0 0 var(--accent);
+}
+
+.btn-reorder {
+  min-inline-size: 40px;
+  padding-inline: 0.55rem;
 }
 
 /* Native <dialog> modals (follows modern-web-guidance: dialog) */

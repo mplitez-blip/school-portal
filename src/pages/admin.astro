@@ -701,7 +701,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <section class="panel-card">
                 <h2>Current Categories &amp; Subcategories</h2>
                 <p class="panel-subtitle">
-                  Rename categories or subcategories, remove empty categories, or remove subcategories (resources inside a removed subcategory stay safely under their parent category).
+                  Drag items or use the ↑ / ↓ buttons to change sidebar order, rename categories or subcategories, or remove unused ones (resources inside a removed subcategory stay safely under their parent category).
                 </p>
                 <div id="categories-list-status" class="status-msg" role="status" aria-live="polite" hidden></div>
                 <ul id="admin-categories-list" class="admin-list" role="list"></ul>
@@ -935,6 +935,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       formatFileSize,
       getSavedToken,
       getVanityDownloadUrl,
+      reorderCategories,
+      reorderSubcategories,
       replaceResourceFile,
       resolveApiAssetUrl,
       saveToken,
@@ -1130,6 +1132,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       | { kind: 'category'; item: Category }
       | { kind: 'subcategory'; item: Subcategory; parentName: string };
 
+    type DragSortState =
+      | { kind: 'category'; id: string }
+      | { kind: 'subcategory'; categoryId: string; id: string };
+
     let authToken: string | null = null;
     let portalData: PortalPayload | null = null;
     let analyticsData: AdminAnalytics | null = null;
@@ -1137,6 +1143,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     let editingResource: Resource | null = null;
     let pendingRename: PendingRenameTarget | null = null;
     let pendingDelete: PendingDeleteTarget | null = null;
+    let activeDrag: DragSortState | null = null;
+    let isReorderingTaxonomy = false;
 
     function wirePasswordToggle(btn: HTMLButtonElement, input: HTMLInputElement): void {
       btn.addEventListener('click', () => {
@@ -1782,6 +1790,89 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       addSubcategoryBtn.disabled = categories.length === 0;
     }
 
+    function clearTaxonomyDragIndicators(): void {
+      adminCategoriesList
+        .querySelectorAll('.is-dragging, .drop-before, .drop-after')
+        .forEach((el) => el.classList.remove('is-dragging', 'drop-before', 'drop-after'));
+    }
+
+    function computeReorderedIds(
+      currentIds: string[],
+      draggedId: string,
+      targetId: string,
+      placeAfter: boolean
+    ): string[] | null {
+      const fromIdx = currentIds.indexOf(draggedId);
+      const targetIdx = currentIds.indexOf(targetId);
+      if (fromIdx === -1 || targetIdx === -1 || fromIdx === targetIdx) return null;
+
+      const next = currentIds.filter((id) => id !== draggedId);
+      const insertBase = next.indexOf(targetId);
+      if (insertBase === -1) return null;
+      const insertAt = placeAfter ? insertBase + 1 : insertBase;
+      next.splice(insertAt, 0, draggedId);
+
+      if (next.every((id, i) => id === currentIds[i])) return null;
+      return next;
+    }
+
+    async function saveCategoryOrder(nextIds: string[], focusKey?: string): Promise<void> {
+      if (!authToken || isReorderingTaxonomy) return;
+      isReorderingTaxonomy = true;
+      try {
+        await reorderCategories(authToken, nextIds);
+        await loadDashboardData();
+        showStatus(categoriesListStatus, 'Category order updated.', 'success');
+        if (focusKey) {
+          const nextFocus = adminCategoriesList.querySelector<HTMLButtonElement>(
+            `[data-sort-focus="${CSS.escape(focusKey)}"]`
+          );
+          if (nextFocus && !nextFocus.disabled) {
+            nextFocus.focus();
+          }
+        }
+      } catch (err) {
+        showStatus(
+          categoriesListStatus,
+          err instanceof Error ? err.message : 'Could not update category order.',
+          'error'
+        );
+      } finally {
+        isReorderingTaxonomy = false;
+      }
+    }
+
+    async function saveSubcategoryOrder(
+      categoryId: string,
+      categoryName: string,
+      nextIds: string[],
+      focusKey?: string
+    ): Promise<void> {
+      if (!authToken || isReorderingTaxonomy) return;
+      isReorderingTaxonomy = true;
+      try {
+        await reorderSubcategories(authToken, categoryId, nextIds);
+        await loadDashboardData();
+        showStatus(categoriesListStatus, `Subcategory order updated under "${categoryName}".`, 'success');
+        if (focusKey) {
+          const nextFocus = adminCategoriesList.querySelector<HTMLButtonElement>(
+            `[data-sort-focus="${CSS.escape(focusKey)}"]`
+          );
+          if (nextFocus && !nextFocus.disabled) {
+            nextFocus.focus();
+          }
+        }
+      } catch (err) {
+        showStatus(
+          categoriesListStatus,
+          err instanceof Error ? err.message : 'Could not update subcategory order.',
+          'error'
+        );
+      } finally {
+        isReorderingTaxonomy = false;
+      }
+    }
+
     function renderCategoriesManager(): void {
       if (!portalData) return;
       const categories = portalData.categories || [];
@@ -1796,15 +1887,73 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return;
       }
 
-      const nodes = categories.map((cat) => {
+      const categoryIds = categories.map((c) => c.id);
+
+      const nodes = categories.map((cat, catIdx) => {
         const li = document.createElement('li');
         li.className = 'admin-cat-card';
+        if (categories.length > 1) {
+          li.draggable = true;
+          li.addEventListener('dragstart', (e) => {
+            if (e.target !== li) return;
+            activeDrag = { kind: 'category', id: cat.id };
+            li.classList.add('is-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', cat.id);
+            }
+          });
+          li.addEventListener('dragover', (e) => {
+            if (activeDrag?.kind !== 'category' || activeDrag.id === cat.id) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const rect = li.getBoundingClientRect();
+            const placeAfter = e.clientY >= rect.top + rect.height / 2;
+            li.classList.toggle('drop-before', !placeAfter);
+            li.classList.toggle('drop-after', placeAfter);
+          });
+          li.addEventListener('dragleave', (e) => {
+            const related = e.relatedTarget as Node | null;
+            if (related && li.contains(related)) return;
+            li.classList.remove('drop-before', 'drop-after');
+          });
+          li.addEventListener('drop', (e) => {
+            if (activeDrag?.kind !== 'category' || activeDrag.id === cat.id) return;
+            e.preventDefault();
+            const rect = li.getBoundingClientRect();
+            const placeAfter = e.clientY >= rect.top + rect.height / 2;
+            const draggedId = activeDrag.id;
+            activeDrag = null;
+            clearTaxonomyDragIndicators();
+            const nextIds = computeReorderedIds(categoryIds, draggedId, cat.id, placeAfter);
+            if (nextIds) {
+              void saveCategoryOrder(nextIds);
+            }
+          });
+          li.addEventListener('dragend', () => {
+            activeDrag = null;
+            clearTaxonomyDragIndicators();
+          });
+        }
 
         const catCount = resources.filter((r) => r.categoryId === cat.id).length;
         const catSubs = subcategories.filter((s) => s.categoryId === cat.id);
+        const catSubIds = catSubs.map((s) => s.id);
 
         const headerRow = document.createElement('div');
         headerRow.className = 'admin-cat-header';
+
+        const leading = document.createElement('div');
+        leading.className = 'admin-cat-leading';
+
+        if (categories.length > 1) {
+          const handle = document.createElement('span');
+          handle.className = 'drag-handle';
+          handle.setAttribute('aria-hidden', 'true');
+          handle.title = 'Drag to reorder category';
+          handle.textContent = '⋮⋮';
+          leading.append(handle);
+        }
 
         const info = document.createElement('div');
         info.className = 'admin-item-info';
@@ -1835,9 +1984,47 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           desc.textContent = cat.description;
           info.append(desc);
         }
+        leading.append(info);
 
         const catActions = document.createElement('div');
         catActions.className = 'admin-item-actions';
+
+        if (categories.length > 1) {
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'btn btn-secondary btn-sm btn-reorder';
+          upBtn.textContent = '↑';
+          upBtn.disabled = catIdx === 0;
+          upBtn.dataset.sortFocus = `cat:${cat.id}:up`;
+          upBtn.title = `Move "${cat.name}" up`;
+          upBtn.setAttribute('aria-label', `Move category ${cat.name} up`);
+          upBtn.addEventListener('click', () => {
+            if (catIdx === 0) return;
+            const nextIds = categoryIds.slice();
+            [nextIds[catIdx - 1], nextIds[catIdx]] = [nextIds[catIdx], nextIds[catIdx - 1]];
+            void saveCategoryOrder(nextIds, catIdx - 1 === 0 ? `cat:${cat.id}:down` : `cat:${cat.id}:up`);
+          });
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = 'btn btn-secondary btn-sm btn-reorder';
+          downBtn.textContent = '↓';
+          downBtn.disabled = catIdx === categories.length - 1;
+          downBtn.dataset.sortFocus = `cat:${cat.id}:down`;
+          downBtn.title = `Move "${cat.name}" down`;
+          downBtn.setAttribute('aria-label', `Move category ${cat.name} down`);
+          downBtn.addEventListener('click', () => {
+            if (catIdx >= categories.length - 1) return;
+            const nextIds = categoryIds.slice();
+            [nextIds[catIdx], nextIds[catIdx + 1]] = [nextIds[catIdx + 1], nextIds[catIdx]];
+            void saveCategoryOrder(
+              nextIds,
+              catIdx + 1 === categories.length - 1 ? `cat:${cat.id}:up` : `cat:${cat.id}:down`
+            );
+          });
+
+          catActions.append(upBtn, downBtn);
+        }
 
         const renameCatBtn = document.createElement('button');
         renameCatBtn.type = 'button';
@@ -1864,7 +2051,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         });
 
         catActions.append(renameCatBtn, delCatBtn);
-        headerRow.append(info, catActions);
+        headerRow.append(leading, catActions);
         li.append(headerRow);
 
         if (catSubs.length > 0) {
@@ -1872,9 +2059,69 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           subList.className = 'admin-subcat-list';
           subList.setAttribute('role', 'list');
 
-          for (const sub of catSubs) {
+          for (let subIdx = 0; subIdx < catSubs.length; subIdx += 1) {
+            const sub = catSubs[subIdx];
             const subLi = document.createElement('li');
             subLi.className = 'admin-subcat-row';
+
+            if (catSubs.length > 1) {
+              subLi.draggable = true;
+              subLi.addEventListener('dragstart', (e) => {
+                e.stopPropagation();
+                activeDrag = { kind: 'subcategory', categoryId: cat.id, id: sub.id };
+                subLi.classList.add('is-dragging');
+                if (e.dataTransfer) {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', sub.id);
+                }
+              });
+              subLi.addEventListener('dragover', (e) => {
+                if (
+                  activeDrag?.kind !== 'subcategory' ||
+                  activeDrag.categoryId !== cat.id ||
+                  activeDrag.id === sub.id
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                const rect = subLi.getBoundingClientRect();
+                const placeAfter = e.clientY >= rect.top + rect.height / 2;
+                subLi.classList.toggle('drop-before', !placeAfter);
+                subLi.classList.toggle('drop-after', placeAfter);
+              });
+              subLi.addEventListener('dragleave', (e) => {
+                const related = e.relatedTarget as Node | null;
+                if (related && subLi.contains(related)) return;
+                subLi.classList.remove('drop-before', 'drop-after');
+              });
+              subLi.addEventListener('drop', (e) => {
+                if (
+                  activeDrag?.kind !== 'subcategory' ||
+                  activeDrag.categoryId !== cat.id ||
+                  activeDrag.id === sub.id
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                const rect = subLi.getBoundingClientRect();
+                const placeAfter = e.clientY >= rect.top + rect.height / 2;
+                const draggedId = activeDrag.id;
+                activeDrag = null;
+                clearTaxonomyDragIndicators();
+                const nextIds = computeReorderedIds(catSubIds, draggedId, sub.id, placeAfter);
+                if (nextIds) {
+                  void saveSubcategoryOrder(cat.id, cat.name, nextIds);
+                }
+              });
+              subLi.addEventListener('dragend', (e) => {
+                e.stopPropagation();
+                activeDrag = null;
+                clearTaxonomyDragIndicators();
+              });
+            }
 
             const subCount = resources.filter(
               (r) => r.categoryId === cat.id && r.subcategoryId === sub.id
@@ -1882,6 +2129,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
             const subInfo = document.createElement('div');
             subInfo.className = 'admin-subcat-info';
+
+            if (catSubs.length > 1) {
+              const subHandle = document.createElement('span');
+              subHandle.className = 'drag-handle';
+              subHandle.setAttribute('aria-hidden', 'true');
+              subHandle.title = 'Drag to reorder subcategory';
+              subHandle.textContent = '⋮⋮';
+              subInfo.append(subHandle);
+            }
 
             const subTitle = document.createElement('span');
             subTitle.className = 'admin-subcat-name';
@@ -1895,6 +2151,50 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
             const subActions = document.createElement('div');
             subActions.className = 'admin-item-actions';
+
+            if (catSubs.length > 1) {
+              const subUpBtn = document.createElement('button');
+              subUpBtn.type = 'button';
+              subUpBtn.className = 'btn btn-secondary btn-sm btn-reorder';
+              subUpBtn.textContent = '↑';
+              subUpBtn.disabled = subIdx === 0;
+              subUpBtn.dataset.sortFocus = `sub:${sub.id}:up`;
+              subUpBtn.title = `Move "${sub.name}" up`;
+              subUpBtn.setAttribute('aria-label', `Move subcategory ${sub.name} up`);
+              subUpBtn.addEventListener('click', () => {
+                if (subIdx === 0) return;
+                const nextIds = catSubIds.slice();
+                [nextIds[subIdx - 1], nextIds[subIdx]] = [nextIds[subIdx], nextIds[subIdx - 1]];
+                void saveSubcategoryOrder(
+                  cat.id,
+                  cat.name,
+                  nextIds,
+                  subIdx - 1 === 0 ? `sub:${sub.id}:down` : `sub:${sub.id}:up`
+                );
+              });
+
+              const subDownBtn = document.createElement('button');
+              subDownBtn.type = 'button';
+              subDownBtn.className = 'btn btn-secondary btn-sm btn-reorder';
+              subDownBtn.textContent = '↓';
+              subDownBtn.disabled = subIdx === catSubs.length - 1;
+              subDownBtn.dataset.sortFocus = `sub:${sub.id}:down`;
+              subDownBtn.title = `Move "${sub.name}" down`;
+              subDownBtn.setAttribute('aria-label', `Move subcategory ${sub.name} down`);
+              subDownBtn.addEventListener('click', () => {
+                if (subIdx >= catSubs.length - 1) return;
+                const nextIds = catSubIds.slice();
+                [nextIds[subIdx], nextIds[subIdx + 1]] = [nextIds[subIdx + 1], nextIds[subIdx]];
+                void saveSubcategoryOrder(
+                  cat.id,
+                  cat.name,
+                  nextIds,
+                  subIdx + 1 === catSubs.length - 1 ? `sub:${sub.id}:up` : `sub:${sub.id}:down`
+                );
+              });
+
+              subActions.append(subUpBtn, subDownBtn);
+            }
 
             const renameSubBtn = document.createElement('button');
             renameSubBtn.type = 'button';
