@@ -79,8 +79,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="portal-admin-bar-actions">
         <button id="bar-add-resource-btn" type="button" class="btn btn-primary btn-sm">+ Add Resource</button>
         <button id="bar-add-category-btn" type="button" class="btn btn-secondary btn-sm">+ Category</button>
-        <button id="bar-toggle-edit-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="true">
-          Hide Edit Controls
+        <button id="bar-toggle-edit-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">
+          Show Edit Controls
         </button>
         <a href="/admin" class="btn btn-secondary btn-sm">Dashboard</a>
         <button id="bar-sign-out-btn" type="button" class="btn btn-danger-outline btn-sm">Sign Out</button>
@@ -449,7 +449,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     let adminToken: string | null = null;
     let adminUsername: string | null = null;
-    let adminEditEnabled = true;
+    let adminEditEnabled = false;
     let sessionChecked = false;
 
     type SidebarDragState =
