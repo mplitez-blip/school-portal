@@ -1,26 +1,34 @@
-# School Teacher Portal (Hono + Astro on Cloudflare)
+# School Teacher Portal (Hono + Astro on Cloudflare Workers)
 
-A lightweight, teacher-friendly school portal built with a decoupled **Hono** API on **Cloudflare Workers (D1 + R2)** and a static **Astro** frontend deployed on **Cloudflare Workers Static Assets**—ready for a future native **Android** app sharing the exact same API.
+A lightweight, teacher-friendly school portal combining a static **Astro** frontend and a **Hono** REST API inside a **single Cloudflare Worker** (**Workers Static Assets + D1 + R2**)—ready for a future native **Android** app sharing the exact same `/api/*` endpoints.
 
 ## Architecture
 
 ```text
 school-portal/
-├── packages/
-│   └── shared/       # Shared TypeScript types & Zod validation schemas
-└── apps/
-    ├── api/          # Hono REST API (Cloudflare Workers + D1 + R2)
-    └── web/          # Astro static frontend (Cloudflare Workers Static Assets)
+├── migrations/          # Cloudflare D1 SQL migrations
+├── public/              # Static assets (favicon.svg, manifest.webmanifest)
+├── src/                 # Astro static frontend & shared types/Zod schemas
+│   ├── layouts/
+│   ├── lib/
+│   ├── pages/
+│   ├── shared/
+│   └── styles/
+├── worker/              # Hono API + vanity /download/:slug + dynamic /favicon
+├── astro.config.mjs
+└── wrangler.jsonc       # Unified "school-portal" Worker (Assets + D1 + R2)
 ```
 
 ### Features
-- **Zero-login Teacher Portal (`/`)**: Big clear buttons, instant search, "Quick Access" pinned strip, and single-row category tabs (*All Resources*, *Submission Links*, *Templates*, *Downloads*).
+- **Zero-login Teacher Portal (`/`)**: Clear sidebar navigation by category and subcategory, instant search, "Most Accessed" view, and file download cards with optional screenshot previews.
 - **Admin Dashboard (`/admin`)**:
-  - Change the **School Name**, subtitle, and optional top announcement banner (updates live with no frontend rebuild).
-  - Add external submission links (Google Forms, Docs, etc.) or upload files (`.pdf`, `.docx`, `.xlsx`, etc. up to 25 MB) directly to **Cloudflare R2**.
-  - Pin/unpin, edit, and delete items (deleting a file also cleans up the object in R2).
+  - Live analytics dashboard (KPIs, daily trend chart, top resources, category breakdown).
+  - Change the **School Name**, subtitle, optional announcement banner, and school logo (stored in R2).
+  - Add, rename, or remove categories and subcategories.
+  - Add external submission links (Google Forms, Docs, etc.) or upload files (`.pdf`, `.docx`, `.xlsx`, etc. up to 25 MB) directly to **Cloudflare R2** with vanity `/download/<slug>` URLs.
+  - Pin/unpin, edit, replace files, upload preview screenshots, and delete items.
   - Change the admin password from the dashboard.
-- **Mobile & Android-Ready**: Includes a PWA manifest so teachers can "Add to Home Screen" now, plus clean JSON endpoints for a future Android app.
+- **Mobile & Android-Ready**: Includes a PWA manifest so teachers can "Add to Home Screen" now, plus clean JSON endpoints under `/api/*` for a future Android app.
 
 ---
 
@@ -36,63 +44,50 @@ school-portal/
    npm run db:migrate:local
    ```
 
-3. **Start the Hono API Worker (port `8787`, with local D1 + R2 emulation):**
-   ```bash
-   npm run dev:api
-   ```
+3. **Run locally (two options):**
+   - **All-in-one preview** (builds Astro and serves frontend + API on `http://localhost:8787`):
+     ```bash
+     npm run preview
+     ```
+   - **Hot-reload frontend dev** (run in two terminals; Astro proxies `/api/*`, `/download/*`, and `/favicon` to port `8787`):
+     ```bash
+     npm run dev:worker   # Terminal 1: Worker + D1 + R2 on :8787
+     npm run dev          # Terminal 2: Astro dev server on :4321
+     ```
 
-4. **In a second terminal, start the Astro frontend (port `4321`):**
-   ```bash
-   npm run dev:web
-   ```
-
-5. **Open in your browser:**
-   - Teacher Portal: `http://localhost:4321`
-   - Admin Dashboard: `http://localhost:4321/admin`
+4. **Open in your browser:**
+   - Teacher Portal: `http://localhost:8787` (or `http://localhost:4321` with hot reload)
+   - Admin Dashboard: `/admin`
    - Default local admin login: **`admin`** / **`school1234`** *(change immediately in Admin -> School Settings)*
 
 ---
 
-## Deploying to Cloudflare (D1 + R2 + Workers Static Assets)
+## Deploying to Cloudflare (Single Worker)
 
-### 1. Create Cloudflare D1 Database & R2 Bucket
+### 1. Create Cloudflare D1 Database & R2 Bucket (first-time setup)
 ```bash
-cd apps/api
 npx wrangler login
 npx wrangler d1 create school-portal-db
 npx wrangler r2 bucket create school-portal-files
 ```
-Copy the `database_id` printed by `wrangler d1 create` into `apps/api/wrangler.jsonc`.
+Copy the `database_id` printed by `wrangler d1 create` into `wrangler.jsonc`.
 
-### 2. Apply Remote D1 Migration & Set Secrets
+### 2. Apply Remote D1 Migrations & Set Secrets
 ```bash
-# From repo root
 npm run db:migrate:remote
 
 # Set production JWT secret (use a long random string)
-cd apps/api
 npx wrangler secret put JWT_SECRET
 
 # Optional: set an initial admin password before your first login
 npx wrangler secret put ADMIN_DEFAULT_PASSWORD
 ```
 
-### 3. Deploy the Hono API Worker
+### 3. Build & Deploy
 ```bash
-npm run deploy:api
+npm run deploy
 ```
-Note your deployed Worker URL, e.g. `https://school-portal-api.<your-subdomain>.workers.dev`.
-
-### 4. Build & Deploy the Astro Frontend (Cloudflare Workers Static Assets)
-Create `apps/web/.env` with your live API URL:
-```env
-PUBLIC_API_URL=https://school-portal-api.<your-subdomain>.workers.dev
-```
-Then build and deploy:
-```bash
-npm run deploy:web
-```
-*(Optional)* Restrict `CORS_ORIGIN` in `apps/api/wrangler.jsonc` to your deployed web URL once live.
+This builds Astro into `dist/` and deploys the single `school-portal` Worker with both the static frontend and the Hono API on the same domain.
 
 ---
 
@@ -101,12 +96,13 @@ npm run deploy:web
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Public | Health check |
-| `GET` | `/api/portal` | Public | Returns `{ settings, categories, resources }` in one request |
+| `GET` | `/api/portal` | Public | Returns `{ settings, categories, subcategories, resources }` in one request |
 | `GET` | `/api/files/:id` | Public | Streams a file download directly from R2 |
+| `GET` | `/download/:slug` | Public | Vanity file download URL |
 | `POST` | `/api/auth/login` | Public | Returns `{ token, user }` JWT Bearer token |
 | `GET` | `/api/auth/me` | Bearer | Verifies admin token |
 | `POST` | `/api/auth/change-password` | Bearer | Updates admin password |
 | `PATCH` | `/api/admin/settings` | Bearer | Updates `schoolName`, `tagline`, `announcement` |
-| `POST` | `/api/admin/resources` | Bearer | Creates link (JSON) or uploads file to R2 (`multipart/form-data`) |
-| `PATCH` | `/api/admin/resources/:id` | Bearer | Updates title, description, category, url, or `isPinned` |
-| `DELETE` | `/api/admin/resources/:id` | Bearer | Deletes resource from D1 (and object from R2 if file) |
+| `POST` / `PATCH` / `DELETE` | `/api/admin/categories[/:id]` | Bearer | Create, rename, or delete categories |
+| `POST` / `PATCH` / `DELETE` | `/api/admin/subcategories[/:id]` | Bearer | Create, rename, or delete subcategories |
+| `POST` / `PATCH` / `DELETE` | `/api/admin/resources[/:id]` | Bearer | Create, edit, or delete links and R2 files |

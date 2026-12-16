@@ -1,4 +1,4 @@
-import type { LinkPreview } from '@school-portal/shared';
+import type { LinkPreview } from '../src/shared';
 
 const MAX_HTML_BYTES = 128 * 1024; // 128 KB is plenty to inspect <head>
 const FETCH_TIMEOUT_MS = 4000;

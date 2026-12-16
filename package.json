@@ -2,18 +2,33 @@
   "name": "school-portal",
   "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "type": "module",
   "scripts": {
-    "dev:api": "npm --workspace @school-portal/api run dev",
-    "dev:web": "npm --workspace @school-portal/web run dev",
-    "build": "npm --workspace @school-portal/web run build",
-    "typecheck": "npm --workspace @school-portal/api run typecheck && npm --workspace @school-portal/web run typecheck",
-    "db:migrate:local": "npm --workspace @school-portal/api run db:migrate:local",
-    "db:migrate:remote": "npm --workspace @school-portal/api run db:migrate:remote",
-    "deploy:api": "npm --workspace @school-portal/api run deploy",
-    "deploy:web": "npm --workspace @school-portal/web run deploy"
+    "dev": "astro dev --port 4321",
+    "dev:worker": "wrangler dev --port 8787",
+    "build": "astro build",
+    "preview": "astro build && wrangler dev --port 8787",
+    "deploy": "astro build && wrangler deploy",
+    "typecheck": "tsc -p tsconfig.worker.json --noEmit && astro check",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply school-portal-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply school-portal-db --remote"
+  },
+  "dependencies": {
+    "@microsoft/focusgroup-polyfill": "^1.6.0",
+    "astro": "^5.7.10",
+    "docx-preview": "^0.4.1",
+    "dompurify": "^3.5.0",
+    "hono": "^4.7.5",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438",
+    "xlsx": "^0.18.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.12.0"
   }
 }

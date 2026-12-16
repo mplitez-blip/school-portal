@@ -1,4 +1,4 @@
-import type { Resource } from '@school-portal/shared';
+import type { Resource } from '../shared';
 import { formatFileSize, getFileDownloadUrl } from './api';
 
 export type PreviewKind = 'pdf' | 'docx' | 'xlsx' | 'xlsm';

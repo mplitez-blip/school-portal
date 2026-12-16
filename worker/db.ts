@@ -1,4 +1,4 @@
-import type { Category, LinkPreview, PortalPayload, Resource, SchoolSettings, Subcategory } from '@school-portal/shared';
+import type { Category, LinkPreview, PortalPayload, Resource, SchoolSettings, Subcategory } from '../src/shared';
 import { hashPassword } from './auth';
 import type { Env } from './types';
 

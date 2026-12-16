@@ -1,4 +1,4 @@
-import type { LinkPreview, Resource } from '@school-portal/shared';
+import type { LinkPreview, Resource } from '../shared';
 import { fetchLinkPreview } from './api';
 
 const linkPreviewCache = new Map<string, Promise<LinkPreview>>();

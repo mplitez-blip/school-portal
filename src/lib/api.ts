@@ -6,9 +6,9 @@ import type {
   Resource,
   SchoolSettings,
   Subcategory,
-} from '@school-portal/shared';
+} from '../shared';
 
-export const API_URL = (import.meta.env.PUBLIC_API_URL || 'http://localhost:8787').replace(/\/+$/, '');
+export const API_URL = (import.meta.env.PUBLIC_API_URL || '').replace(/\/+$/, '');
 
 const TOKEN_STORAGE_KEY = 'school_portal_admin_token';
 
@@ -43,14 +43,9 @@ export function getFileDownloadUrl(resourceId: string): string {
 export function getVanityDownloadUrl(resource: Pick<Resource, 'id' | 'slug'>): string {
   if (!resource.slug) return getFileDownloadUrl(resource.id);
   const encodedSlug = encodeURIComponent(resource.slug);
-  if (
-    typeof window !== 'undefined' &&
-    window.location.hostname !== 'localhost' &&
-    window.location.hostname !== '127.0.0.1'
-  ) {
-    return `${window.location.origin}/download/${encodedSlug}`;
-  }
-  return `${API_URL}/download/${encodedSlug}`;
+  if (API_URL) return `${API_URL}/download/${encodedSlug}`;
+  if (typeof window !== 'undefined') return `${window.location.origin}/download/${encodedSlug}`;
+  return `/download/${encodedSlug}`;
 }
 
 export function resolveApiAssetUrl(pathOrUrl: string | null | undefined): string | null {

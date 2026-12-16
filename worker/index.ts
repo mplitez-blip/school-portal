@@ -11,7 +11,7 @@ import {
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
   UpdateSubcategoryInputSchema,
-} from '@school-portal/shared';
+} from '../src/shared';
 import { createAdminToken, hashPassword, verifyAdminToken, verifyPassword } from './auth';
 import {
   allocateUniqueSlug,
@@ -93,19 +93,21 @@ app.get('/api/portal', async (c) => {
   return c.json(payload);
 });
 
-// Public school logo streamed directly from Cloudflare R2
-app.get('/api/logo', async (c) => {
-  const row = await c.env.DB.prepare('SELECT logo_key, logo_mime_type FROM settings WHERE id = 1').first<
+async function fetchSchoolLogoResponse(
+  env: Env,
+  cacheControl: string
+): Promise<Response | null> {
+  const row = await env.DB.prepare('SELECT logo_key, logo_mime_type FROM settings WHERE id = 1').first<
     Pick<SettingsRow, 'logo_key' | 'logo_mime_type'>
   >();
 
   if (!row || !row.logo_key) {
-    return c.json({ error: 'Logo not found.' }, 404);
+    return null;
   }
 
-  const object = await c.env.FILES.get(row.logo_key);
+  const object = await env.FILES.get(row.logo_key);
   if (!object) {
-    return c.json({ error: 'Logo file is missing from storage.' }, 404);
+    return null;
   }
 
   const headers = new Headers();
@@ -118,13 +120,40 @@ app.get('/api/logo', async (c) => {
       ? row.logo_mime_type
       : 'image/png'
   );
-  headers.set(
-    'Cache-Control',
-    c.req.query('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
-  );
+  headers.set('Cache-Control', cacheControl);
 
   return new Response(object.body, { status: 200, headers });
+}
+
+// Public school logo streamed directly from Cloudflare R2
+app.get('/api/logo', async (c) => {
+  const cacheControl = c.req.query('v') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+  const response = await fetchSchoolLogoResponse(c.env, cacheControl);
+  if (!response) {
+    return c.json({ error: 'Logo not found.' }, 404);
+  }
+  return response;
 });
+
+// Serve favicon dynamically derived from the uploaded school logo (falls back to static /favicon.svg)
+const serveFavicon = async (c: {
+  env: Env;
+  req: { url: string; method: string; query: (name: string) => string | undefined };
+}): Promise<Response> => {
+  const cacheControl = c.req.query('v')
+    ? 'public, max-age=31536000, immutable'
+    : 'public, max-age=300, must-revalidate';
+  const response = await fetchSchoolLogoResponse(c.env, cacheControl);
+  if (response) {
+    return response;
+  }
+
+  const fallbackUrl = new URL('/favicon.svg', c.req.url);
+  return c.env.ASSETS.fetch(new Request(fallbackUrl.toString(), { method: c.req.method }));
+};
+
+app.get('/favicon', serveFavicon);
+app.get('/favicon.ico', serveFavicon);
 
 const LINK_PREVIEW_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -1266,7 +1295,12 @@ app.delete('/api/admin/resources/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-app.notFound((c) => c.json({ error: 'Endpoint not found.' }, 404));
+app.notFound((c) => {
+  if (c.req.path.startsWith('/api/')) {
+    return c.json({ error: 'Endpoint not found.' }, 404);
+  }
+  return c.env.ASSETS.fetch(c.req.raw);
+});
 
 app.onError((err, c) => {
   console.error('API Error:', err);
