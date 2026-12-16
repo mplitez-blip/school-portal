@@ -124,12 +124,24 @@ export const CreateCategoryInputSchema = z.object({
 });
 export type CreateCategoryInput = z.infer<typeof CreateCategoryInputSchema>;
 
+export const UpdateCategoryInputSchema = z.object({
+  name: z.string().trim().min(2, 'Category name must be at least 2 characters.').max(60),
+  description: z.string().trim().max(200).optional(),
+});
+export type UpdateCategoryInput = z.infer<typeof UpdateCategoryInputSchema>;
+
 export const CreateSubcategoryInputSchema = z.object({
   categoryId: z.string().min(1, 'Please choose a parent category.'),
   name: z.string().trim().min(2, 'Subcategory name must be at least 2 characters.').max(60),
   description: z.string().trim().max(200).optional().default(''),
 });
 export type CreateSubcategoryInput = z.infer<typeof CreateSubcategoryInputSchema>;
+
+export const UpdateSubcategoryInputSchema = z.object({
+  name: z.string().trim().min(2, 'Subcategory name must be at least 2 characters.').max(60),
+  description: z.string().trim().max(200).optional(),
+});
+export type UpdateSubcategoryInput = z.infer<typeof UpdateSubcategoryInputSchema>;
 
 export const DailyAccessPointSchema = z.object({
   date: z.string(),

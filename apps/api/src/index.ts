@@ -7,8 +7,10 @@ import {
   CreateLinkResourceInputSchema,
   CreateSubcategoryInputSchema,
   LoginInputSchema,
+  UpdateCategoryInputSchema,
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
+  UpdateSubcategoryInputSchema,
 } from '@school-portal/shared';
 import { createAdminToken, hashPassword, verifyAdminToken, verifyPassword } from './auth';
 import {
@@ -676,6 +678,47 @@ app.post('/api/admin/categories', async (c) => {
   );
 });
 
+// Admin: Rename / update category
+app.patch('/api/admin/categories/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare(
+    'SELECT id, slug, name, description, sort_order FROM categories WHERE id = ?'
+  )
+    .bind(id)
+    .first<{ id: string; slug: string; name: string; description: string; sort_order: number }>();
+
+  if (!existing) {
+    return c.json({ error: 'Category not found.' }, 404);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpdateCategoryInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid category details.' }, 400);
+  }
+
+  const nextName = parsed.data.name;
+  const nextDescription = parsed.data.description !== undefined ? parsed.data.description : existing.description;
+  const nextSlug =
+    nextName !== existing.name
+      ? await allocateUniqueTableSlug(c.env.DB, 'categories', nextName, id)
+      : existing.slug;
+
+  await c.env.DB.prepare('UPDATE categories SET slug = ?, name = ?, description = ? WHERE id = ?')
+    .bind(nextSlug, nextName, nextDescription, id)
+    .run();
+
+  return c.json({
+    category: {
+      id: existing.id,
+      slug: nextSlug,
+      name: nextName,
+      description: nextDescription,
+      sortOrder: existing.sort_order,
+    },
+  });
+});
+
 // Admin: Delete category (blocked if resources still exist inside it to prevent accidental data loss)
 app.delete('/api/admin/categories/:id', async (c) => {
   const id = c.req.param('id');
@@ -756,6 +799,55 @@ app.post('/api/admin/subcategories', async (c) => {
     },
     201
   );
+});
+
+// Admin: Rename / update subcategory
+app.patch('/api/admin/subcategories/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare(
+    'SELECT id, category_id, slug, name, description, sort_order FROM subcategories WHERE id = ?'
+  )
+    .bind(id)
+    .first<{
+      id: string;
+      category_id: string;
+      slug: string;
+      name: string;
+      description: string;
+      sort_order: number;
+    }>();
+
+  if (!existing) {
+    return c.json({ error: 'Subcategory not found.' }, 404);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpdateSubcategoryInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid subcategory details.' }, 400);
+  }
+
+  const nextName = parsed.data.name;
+  const nextDescription = parsed.data.description !== undefined ? parsed.data.description : existing.description;
+  const nextSlug =
+    nextName !== existing.name
+      ? await allocateUniqueTableSlug(c.env.DB, 'subcategories', nextName, id)
+      : existing.slug;
+
+  await c.env.DB.prepare('UPDATE subcategories SET slug = ?, name = ?, description = ? WHERE id = ?')
+    .bind(nextSlug, nextName, nextDescription, id)
+    .run();
+
+  return c.json({
+    subcategory: {
+      id: existing.id,
+      categoryId: existing.category_id,
+      slug: nextSlug,
+      name: nextName,
+      description: nextDescription,
+      sortOrder: existing.sort_order,
+    },
+  });
 });
 
 // Admin: Delete subcategory (resources remain safely in their parent category with subcategory cleared)

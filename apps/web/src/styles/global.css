@@ -554,7 +554,6 @@ main {
   margin-block-start: 0.25rem;
   margin-inline-start: 0.85rem;
   padding-inline-start: 0.65rem;
-  border-inline-start: 2px solid var(--border);
 }
 
 .sidebar-group-row {
@@ -583,11 +582,10 @@ main {
   color: var(--ink);
   background: transparent;
   border: 0;
-  border-inline-start: 4px solid transparent;
   border-radius: var(--radius-sm);
   text-align: start;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .sidebar-subitem {
@@ -608,7 +606,6 @@ main {
 .sidebar-subitem[aria-current="true"] {
   background: var(--accent-soft);
   color: var(--accent-soft-ink);
-  border-inline-start-color: var(--accent);
   font-weight: 700;
 }
 
@@ -1792,7 +1789,6 @@ fieldset.choice-group legend {
   margin: 0;
   padding: 0.5rem 0 0 1rem;
   border-block-start: 1px solid var(--border);
-  border-inline-start: 3px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;

@@ -701,7 +701,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <section class="panel-card">
                 <h2>Current Categories &amp; Subcategories</h2>
                 <p class="panel-subtitle">
-                  Remove empty categories or remove subcategories (resources inside a removed subcategory stay safely under their parent category).
+                  Rename categories or subcategories, remove empty categories, or remove subcategories (resources inside a removed subcategory stay safely under their parent category).
                 </p>
                 <div id="categories-list-status" class="status-msg" role="status" aria-live="polite" hidden></div>
                 <ul id="admin-categories-list" class="admin-list" role="list"></ul>
@@ -861,6 +861,43 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </form>
   </dialog>
 
+  <!-- Rename Category / Subcategory Modal -->
+  <dialog id="rename-taxonomy-dialog" aria-labelledby="rename-taxonomy-title">
+    <h1 id="rename-taxonomy-title">Rename Category</h1>
+    <p id="rename-taxonomy-context" class="panel-subtitle" style="margin: 0;" hidden></p>
+    <div id="rename-taxonomy-error" class="status-msg status-error" role="alert" hidden></div>
+
+    <form id="rename-taxonomy-form" method="POST">
+      <div class="field">
+        <label id="rename-taxonomy-name-label" for="rename-taxonomy-name">Name <span aria-hidden="true">*</span></label>
+        <input
+          id="rename-taxonomy-name"
+          name="taxonomyName"
+          type="text"
+          class="input"
+          minlength="2"
+          maxlength="60"
+          required
+          autofocus
+          data-error="rename-taxonomy-name-error"
+        />
+        <div id="rename-taxonomy-name-error" class="error-msg">
+          <span role="img" aria-label="Error">❌</span> Enter a name of at least 2 characters.
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="rename-taxonomy-desc">Short Description (Optional)</label>
+        <input id="rename-taxonomy-desc" name="taxonomyDescription" type="text" class="input" maxlength="200" />
+      </div>
+
+      <div class="dialog-actions">
+        <button id="rename-taxonomy-cancel-btn" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="rename-taxonomy-save-btn" type="submit" class="btn btn-primary">Save Name</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Delete Confirmation Modal (autofocus on safe Cancel button; resets returnValue on close) -->
   <dialog id="delete-dialog" aria-labelledby="delete-dialog-title">
     <h1 id="delete-dialog-title">Delete this item?</h1>
@@ -901,8 +938,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       replaceResourceFile,
       resolveApiAssetUrl,
       saveToken,
+      updateCategory,
       updateResource,
       updateSchoolSettings,
+      updateSubcategory,
       uploadResourceThumbnail,
       uploadSchoolLogo,
       verifyAdminSession,
@@ -1065,6 +1104,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const editCancelBtn = document.getElementById('edit-cancel-btn') as HTMLButtonElement;
     const editSaveBtn = document.getElementById('edit-save-btn') as HTMLButtonElement;
 
+    const renameTaxonomyDialog = document.getElementById('rename-taxonomy-dialog') as HTMLDialogElement;
+    const renameTaxonomyTitle = document.getElementById('rename-taxonomy-title') as HTMLHeadingElement;
+    const renameTaxonomyContext = document.getElementById('rename-taxonomy-context') as HTMLParagraphElement;
+    const renameTaxonomyError = document.getElementById('rename-taxonomy-error') as HTMLDivElement;
+    const renameTaxonomyForm = document.getElementById('rename-taxonomy-form') as HTMLFormElement;
+    const renameTaxonomyNameLabel = document.getElementById('rename-taxonomy-name-label') as HTMLLabelElement;
+    const renameTaxonomyNameInput = document.getElementById('rename-taxonomy-name') as HTMLInputElement;
+    const renameTaxonomyDescInput = document.getElementById('rename-taxonomy-desc') as HTMLInputElement;
+    const renameTaxonomyCancelBtn = document.getElementById('rename-taxonomy-cancel-btn') as HTMLButtonElement;
+    const renameTaxonomySaveBtn = document.getElementById('rename-taxonomy-save-btn') as HTMLButtonElement;
+
     const deleteDialog = document.getElementById('delete-dialog') as HTMLDialogElement;
     const deleteDialogMessage = document.getElementById('delete-dialog-message') as HTMLParagraphElement;
 
@@ -1076,11 +1126,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       | { kind: 'category'; item: Category }
       | { kind: 'subcategory'; item: Subcategory; parentName: string };
 
+    type PendingRenameTarget =
+      | { kind: 'category'; item: Category }
+      | { kind: 'subcategory'; item: Subcategory; parentName: string };
+
     let authToken: string | null = null;
     let portalData: PortalPayload | null = null;
     let analyticsData: AdminAnalytics | null = null;
     let trendRangeDays: 14 | 30 = 14;
     let editingResource: Resource | null = null;
+    let pendingRename: PendingRenameTarget | null = null;
     let pendingDelete: PendingDeleteTarget | null = null;
 
     function wirePasswordToggle(btn: HTMLButtonElement, input: HTMLInputElement): void {
@@ -1781,6 +1836,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           info.append(desc);
         }
 
+        const catActions = document.createElement('div');
+        catActions.className = 'admin-item-actions';
+
+        const renameCatBtn = document.createElement('button');
+        renameCatBtn.type = 'button';
+        renameCatBtn.className = 'btn btn-secondary btn-sm';
+        renameCatBtn.textContent = 'Rename';
+        renameCatBtn.setAttribute('aria-label', `Rename category ${cat.name}`);
+        renameCatBtn.addEventListener('click', () => openRenameCategoryModal(cat));
+
         const delCatBtn = document.createElement('button');
         delCatBtn.type = 'button';
         delCatBtn.className = 'btn btn-danger-outline btn-sm';
@@ -1798,7 +1863,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           openDeleteCategoryModal(cat);
         });
 
-        headerRow.append(info, delCatBtn);
+        catActions.append(renameCatBtn, delCatBtn);
+        headerRow.append(info, catActions);
         li.append(headerRow);
 
         if (catSubs.length > 0) {
@@ -1827,6 +1893,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
             subInfo.append(subTitle, subBadge);
 
+            const subActions = document.createElement('div');
+            subActions.className = 'admin-item-actions';
+
+            const renameSubBtn = document.createElement('button');
+            renameSubBtn.type = 'button';
+            renameSubBtn.className = 'btn btn-secondary btn-sm';
+            renameSubBtn.textContent = 'Rename';
+            renameSubBtn.setAttribute('aria-label', `Rename subcategory ${sub.name}`);
+            renameSubBtn.addEventListener('click', () => openRenameSubcategoryModal(sub, cat.name));
+
             const delSubBtn = document.createElement('button');
             delSubBtn.type = 'button';
             delSubBtn.className = 'btn btn-danger-outline btn-sm';
@@ -1834,7 +1910,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             delSubBtn.setAttribute('aria-label', `Remove subcategory ${sub.name}`);
             delSubBtn.addEventListener('click', () => openDeleteSubcategoryModal(sub, cat.name));
 
-            subLi.append(subInfo, delSubBtn);
+            subActions.append(renameSubBtn, delSubBtn);
+            subLi.append(subInfo, subActions);
             subList.append(subLi);
           }
 
@@ -2366,6 +2443,102 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         showStatus(editError, err instanceof Error ? err.message : 'Could not save changes.', 'error');
       } finally {
         editSaveBtn.disabled = false;
+      }
+    });
+
+    function openRenameCategoryModal(cat: Category): void {
+      pendingRename = { kind: 'category', item: cat };
+      renameTaxonomyForm.reset();
+      renameTaxonomyError.hidden = true;
+      renameTaxonomyTitle.textContent = 'Rename Category';
+      renameTaxonomyContext.hidden = true;
+      renameTaxonomyContext.textContent = '';
+      renameTaxonomyNameLabel.replaceChildren(
+        document.createTextNode('Category Name '),
+        Object.assign(document.createElement('span'), { textContent: '*' })
+      );
+      renameTaxonomyNameLabel.lastElementChild?.setAttribute('aria-hidden', 'true');
+      renameTaxonomyNameInput.value = cat.name;
+      renameTaxonomyDescInput.value = cat.description || '';
+      renameTaxonomyDialog.showModal();
+      renameTaxonomyNameInput.select();
+    }
+
+    function openRenameSubcategoryModal(sub: Subcategory, parentName: string): void {
+      pendingRename = { kind: 'subcategory', item: sub, parentName };
+      renameTaxonomyForm.reset();
+      renameTaxonomyError.hidden = true;
+      renameTaxonomyTitle.textContent = 'Rename Subcategory';
+      renameTaxonomyContext.textContent = `Parent category: ${parentName}`;
+      renameTaxonomyContext.hidden = false;
+      renameTaxonomyNameLabel.replaceChildren(
+        document.createTextNode('Subcategory Name '),
+        Object.assign(document.createElement('span'), { textContent: '*' })
+      );
+      renameTaxonomyNameLabel.lastElementChild?.setAttribute('aria-hidden', 'true');
+      renameTaxonomyNameInput.value = sub.name;
+      renameTaxonomyDescInput.value = sub.description || '';
+      renameTaxonomyDialog.showModal();
+      renameTaxonomyNameInput.select();
+    }
+
+    renameTaxonomyCancelBtn.addEventListener('click', () => {
+      renameTaxonomyDialog.close();
+    });
+
+    renameTaxonomyDialog.addEventListener('close', () => {
+      pendingRename = null;
+    });
+
+    renameTaxonomyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!authToken || !pendingRename) return;
+      renameTaxonomyError.hidden = true;
+
+      if (!renameTaxonomyForm.checkValidity()) {
+        renameTaxonomyForm.querySelector<HTMLElement>(':invalid')?.focus();
+        return;
+      }
+
+      const target = pendingRename;
+      const nextName = renameTaxonomyNameInput.value.trim();
+      const nextDesc = renameTaxonomyDescInput.value.trim();
+
+      renameTaxonomySaveBtn.disabled = true;
+      try {
+        if (target.kind === 'category') {
+          const updated = await updateCategory(authToken, target.item.id, {
+            name: nextName,
+            description: nextDesc,
+          });
+          renameTaxonomyDialog.close();
+          await loadDashboardData();
+          showStatus(
+            categoriesListStatus,
+            `Category renamed to "${updated.category.name}".`,
+            'success'
+          );
+        } else {
+          const updated = await updateSubcategory(authToken, target.item.id, {
+            name: nextName,
+            description: nextDesc,
+          });
+          renameTaxonomyDialog.close();
+          await loadDashboardData();
+          showStatus(
+            categoriesListStatus,
+            `Subcategory renamed to "${updated.subcategory.name}".`,
+            'success'
+          );
+        }
+      } catch (err) {
+        showStatus(
+          renameTaxonomyError,
+          err instanceof Error ? err.message : 'Could not save changes.',
+          'error'
+        );
+      } finally {
+        renameTaxonomySaveBtn.disabled = false;
       }
     });
 
