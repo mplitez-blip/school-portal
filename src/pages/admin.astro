@@ -112,6 +112,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <button type="button" id="tab-categories" class="tab-btn" aria-selected="false">
               Categories
             </button>
+            <button type="button" id="tab-ecr" class="tab-btn" aria-selected="false">
+              ECR Submissions
+            </button>
           </div>
         </div>
 
@@ -708,6 +711,130 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               </section>
             </div>
           </div>
+
+          <!-- Tab 5: ECR Submissions -->
+          <div role="tabpanel" aria-labelledby="tab-ecr" class="tab-panel" hidden="until-found">
+            <div class="panel-inner">
+              <section class="panel-card">
+                <h2>E-Class Record Submission Key</h2>
+                <p class="panel-subtitle">
+                  Teachers submit term data directly from Excel to <code id="ecr-endpoint-url">/api/ecr/submit</code>. Change the key anytime to revoke older workbooks or close submissions after deadlines.
+                </p>
+
+                <div id="ecr-config-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+                <form id="ecr-config-form" method="POST">
+                  <div class="field">
+                    <label for="ecr-key-input">Active Submission Key <span aria-hidden="true">*</span></label>
+                    <div class="password-row">
+                      <input
+                        id="ecr-key-input"
+                        name="submissionKey"
+                        type="text"
+                        class="input"
+                        minlength="4"
+                        maxlength="100"
+                        autocorrect="off"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required
+                      />
+                      <button id="ecr-gen-key-btn" type="button" class="btn btn-secondary">
+                        Generate Key
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="choice-item" for="ecr-open-checkbox">
+                      <input id="ecr-open-checkbox" type="checkbox" checked />
+                      <span>Accepting ECR submissions (uncheck to temporarily close submissions)</span>
+                    </label>
+                  </div>
+
+                  <button id="ecr-save-config-btn" type="submit" class="btn btn-primary">
+                    Save Submission Key &amp; Status
+                  </button>
+                </form>
+              </section>
+
+              <section class="kpi-grid" aria-label="ECR submission summary">
+                <article class="kpi-card">
+                  <span class="kpi-label">Submissions</span>
+                  <strong id="ecr-kpi-count" class="kpi-value">—</strong>
+                  <span class="kpi-sub">Matching current filter</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Average Exam MPS</span>
+                  <strong id="ecr-kpi-mps" class="kpi-value">—</strong>
+                  <span class="kpi-sub">Mean across submissions</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Total Passed</span>
+                  <strong id="ecr-kpi-pass" class="kpi-value">—</strong>
+                  <span class="kpi-sub">Advancing – Connecting</span>
+                </article>
+                <article class="kpi-card">
+                  <span class="kpi-label">Total Failed</span>
+                  <strong id="ecr-kpi-fail" class="kpi-value">—</strong>
+                  <span class="kpi-sub">Developing – Emerging</span>
+                </article>
+              </section>
+
+              <section class="panel-card">
+                <div class="analytics-header-bar">
+                  <div>
+                    <h2 style="margin-bottom: 0.25rem;">Submitted Term Reports</h2>
+                    <p class="panel-subtitle" style="margin-bottom: 0;">
+                      Re-submitting the same School Year, Term, Section, and Subject updates the existing record automatically.
+                    </p>
+                  </div>
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button id="ecr-refresh-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
+                    <button id="ecr-export-csv-btn" type="button" class="btn btn-primary btn-sm">Export CSV</button>
+                  </div>
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0.75rem 0 1rem;">
+                  <select id="ecr-filter-term" class="input" style="max-inline-size: 160px;" aria-label="Filter by term">
+                    <option value="">All Terms</option>
+                    <option value="TERM1">TERM 1</option>
+                    <option value="TERM2">TERM 2</option>
+                    <option value="TERM3">TERM 3</option>
+                  </select>
+                  <input
+                    id="ecr-filter-search"
+                    type="search"
+                    class="input"
+                    style="flex: 1; min-inline-size: 200px;"
+                    placeholder="Search section, subject, teacher, or department head…"
+                    aria-label="Search submissions"
+                  />
+                </div>
+
+                <div id="ecr-list-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+                <div style="overflow-x: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+                    <thead>
+                      <tr style="text-align: left; border-bottom: 2px solid var(--border, #e2e8f0);">
+                        <th style="padding: 0.5rem;">SY / Term</th>
+                        <th style="padding: 0.5rem;">Section</th>
+                        <th style="padding: 0.5rem;">Subject</th>
+                        <th style="padding: 0.5rem;">Teacher</th>
+                        <th style="padding: 0.5rem;">Exam Takers</th>
+                        <th style="padding: 0.5rem;">MPS</th>
+                        <th style="padding: 0.5rem;">Pass / Fail</th>
+                        <th style="padding: 0.5rem;">Updated</th>
+                        <th style="padding: 0.5rem;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ecr-submissions-tbody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -956,6 +1083,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     import { syncFaviconFromLogo } from '../lib/favicon';
     import { initAccessibleValidation } from '../lib/form-a11y';
     import { initTabs } from '../lib/tabs';
+    import { initEcrAdminPanel } from '../lib/admin-ecr';
 
     initAccessibleValidation(document);
 
@@ -1122,6 +1250,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     const adminTabsContainer = document.getElementById('admin-tabs') as HTMLDivElement;
     initTabs(adminTabsContainer);
+    const ecrAdmin = initEcrAdminPanel(() => authToken);
 
     type PendingDeleteTarget =
       | { kind: 'resource'; item: Resource }
@@ -2344,6 +2473,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       renderCategoriesManager();
       renderAdminList();
       renderAnalyticsDashboard();
+      if (authToken) {
+        void ecrAdmin.refresh();
+      }
     }
 
     async function togglePin(res: Resource): Promise<void> {

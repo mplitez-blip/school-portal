@@ -6,10 +6,12 @@ import {
   CreateCategoryInputSchema,
   CreateLinkResourceInputSchema,
   CreateSubcategoryInputSchema,
+  EcrSubmitInputSchema,
   LoginInputSchema,
   ReorderCategoriesInputSchema,
   ReorderSubcategoriesInputSchema,
   UpdateCategoryInputSchema,
+  UpdateEcrConfigInputSchema,
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
   UpdateSubcategoryInputSchema,
@@ -55,9 +57,49 @@ app.use(
       return origin && allowed.includes(origin) ? origin : allowed[0];
     },
     allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-ECR-Key'],
   })
 );
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ba = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ba.length, bb.length);
+  let diff = ba.length ^ bb.length;
+  for (let i = 0; i < len; i += 1) {
+    diff |= (ba[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+interface EcrConfigRow {
+  submission_key: string;
+  submissions_open: number;
+  updated_at: string;
+}
+
+const DEFAULT_ECR_SUBMISSION_KEY = 'bnahs-ecr-2026-uh43';
+
+async function getOrInitEcrConfig(db: D1Database): Promise<EcrConfigRow> {
+  const row = await db
+    .prepare('SELECT submission_key, submissions_open, updated_at FROM ecr_config WHERE id = 1')
+    .first<EcrConfigRow>();
+  if (row) return row;
+
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      'INSERT OR IGNORE INTO ecr_config (id, submission_key, submissions_open, updated_at) VALUES (1, ?, 1, ?)'
+    )
+    .bind(DEFAULT_ECR_SUBMISSION_KEY, now)
+    .run();
+  return {
+    submission_key: DEFAULT_ECR_SUBMISSION_KEY,
+    submissions_open: 1,
+    updated_at: now,
+  };
+}
 
 function sanitizeFileName(name: string): string {
   const cleaned = name
@@ -358,6 +400,217 @@ app.get('/api/files/:id', async (c) => {
 // Clean vanity download route using the file's title slug (e.g. /download/school-form-1)
 app.get('/download/:slug', async (c) => {
   return serveFileDownload(c.env, c.req.param('slug'), c.req.method === 'GET', c.executionCtx);
+});
+
+// Public ECR submission endpoint (authenticated via editable Submission Key)
+app.post('/api/ecr/submit', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return c.json({ error: 'Invalid JSON submission payload.' }, 400);
+  }
+
+  const cfg = await getOrInitEcrConfig(c.env.DB);
+  if (Number(cfg.submissions_open) !== 1) {
+    return c.json(
+      { error: 'ECR submissions are currently closed by the administrator.' },
+      403
+    );
+  }
+
+  const headerKey = (c.req.header('X-ECR-Key') || '').trim();
+  const bodyKey =
+    typeof (body as Record<string, unknown>).submission_key === 'string'
+      ? String((body as Record<string, unknown>).submission_key).trim()
+      : '';
+  const suppliedKey = headerKey || bodyKey;
+
+  if (!suppliedKey || !constantTimeEquals(suppliedKey, cfg.submission_key)) {
+    return c.json(
+      {
+        error:
+          'Invalid or expired submission key. Please enter the updated key or download the latest E-Class Record.',
+      },
+      401
+    );
+  }
+
+  const parsed = EcrSubmitInputSchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return c.json(
+      { error: issue ? `${issue.path.join('.')}: ${issue.message}` : 'Invalid ECR submission data.' },
+      400
+    );
+  }
+
+  const d = parsed.data;
+  const now = new Date().toISOString();
+
+  const existing = await c.env.DB.prepare(
+    'SELECT id FROM ecr_submissions WHERE school_year = ? AND term = ? AND grade_section = ? AND subject = ?'
+  )
+    .bind(d.school_year, d.term, d.grade_section, d.subject)
+    .first<{ id: string }>();
+
+  const recordId = existing?.id || `ecr-${crypto.randomUUID()}`;
+  const action = existing ? 'updated' : 'created';
+
+  await c.env.DB.prepare(
+    `INSERT INTO ecr_submissions (
+      id, school_id, school_year, term, grade_section, track, subject_type, subject,
+      teacher, dept_head, ecr_version, exam_hps,
+      exam_adv_m, exam_adv_f, exam_adv_tot,
+      exam_bench_m, exam_bench_f, exam_bench_tot,
+      exam_conn_m, exam_conn_f, exam_conn_tot,
+      exam_dev_m, exam_dev_f, exam_dev_tot,
+      exam_emg_m, exam_emg_f, exam_emg_tot,
+      exam_tot_m, exam_tot_f, exam_tot_all,
+      exam_mean, exam_mps, exam_stdev,
+      grade_adv_m, grade_adv_f, grade_adv_tot,
+      grade_bench_m, grade_bench_f, grade_bench_tot,
+      grade_conn_m, grade_conn_f, grade_conn_tot,
+      grade_dev_m, grade_dev_f, grade_dev_tot,
+      grade_emg_m, grade_emg_f, grade_emg_tot,
+      grade_tot_m, grade_tot_f, grade_tot_all,
+      passed_total, failed_total, submitted_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?, ?
+    )
+    ON CONFLICT(school_year, term, grade_section, subject) DO UPDATE SET
+      school_id = excluded.school_id,
+      track = excluded.track,
+      subject_type = excluded.subject_type,
+      teacher = excluded.teacher,
+      dept_head = excluded.dept_head,
+      ecr_version = excluded.ecr_version,
+      exam_hps = excluded.exam_hps,
+      exam_adv_m = excluded.exam_adv_m,
+      exam_adv_f = excluded.exam_adv_f,
+      exam_adv_tot = excluded.exam_adv_tot,
+      exam_bench_m = excluded.exam_bench_m,
+      exam_bench_f = excluded.exam_bench_f,
+      exam_bench_tot = excluded.exam_bench_tot,
+      exam_conn_m = excluded.exam_conn_m,
+      exam_conn_f = excluded.exam_conn_f,
+      exam_conn_tot = excluded.exam_conn_tot,
+      exam_dev_m = excluded.exam_dev_m,
+      exam_dev_f = excluded.exam_dev_f,
+      exam_dev_tot = excluded.exam_dev_tot,
+      exam_emg_m = excluded.exam_emg_m,
+      exam_emg_f = excluded.exam_emg_f,
+      exam_emg_tot = excluded.exam_emg_tot,
+      exam_tot_m = excluded.exam_tot_m,
+      exam_tot_f = excluded.exam_tot_f,
+      exam_tot_all = excluded.exam_tot_all,
+      exam_mean = excluded.exam_mean,
+      exam_mps = excluded.exam_mps,
+      exam_stdev = excluded.exam_stdev,
+      grade_adv_m = excluded.grade_adv_m,
+      grade_adv_f = excluded.grade_adv_f,
+      grade_adv_tot = excluded.grade_adv_tot,
+      grade_bench_m = excluded.grade_bench_m,
+      grade_bench_f = excluded.grade_bench_f,
+      grade_bench_tot = excluded.grade_bench_tot,
+      grade_conn_m = excluded.grade_conn_m,
+      grade_conn_f = excluded.grade_conn_f,
+      grade_conn_tot = excluded.grade_conn_tot,
+      grade_dev_m = excluded.grade_dev_m,
+      grade_dev_f = excluded.grade_dev_f,
+      grade_dev_tot = excluded.grade_dev_tot,
+      grade_emg_m = excluded.grade_emg_m,
+      grade_emg_f = excluded.grade_emg_f,
+      grade_emg_tot = excluded.grade_emg_tot,
+      grade_tot_m = excluded.grade_tot_m,
+      grade_tot_f = excluded.grade_tot_f,
+      grade_tot_all = excluded.grade_tot_all,
+      passed_total = excluded.passed_total,
+      failed_total = excluded.failed_total,
+      updated_at = excluded.updated_at`
+  )
+    .bind(
+      recordId,
+      d.school_id,
+      d.school_year,
+      d.term,
+      d.grade_section,
+      d.track,
+      d.subject_type,
+      d.subject,
+      d.teacher,
+      d.dept_head,
+      d.ecr_version,
+      d.exam_hps,
+      d.exam_adv_m,
+      d.exam_adv_f,
+      d.exam_adv_tot,
+      d.exam_bench_m,
+      d.exam_bench_f,
+      d.exam_bench_tot,
+      d.exam_conn_m,
+      d.exam_conn_f,
+      d.exam_conn_tot,
+      d.exam_dev_m,
+      d.exam_dev_f,
+      d.exam_dev_tot,
+      d.exam_emg_m,
+      d.exam_emg_f,
+      d.exam_emg_tot,
+      d.exam_tot_m,
+      d.exam_tot_f,
+      d.exam_tot_all,
+      d.exam_mean,
+      d.exam_mps,
+      d.exam_stdev,
+      d.grade_adv_m,
+      d.grade_adv_f,
+      d.grade_adv_tot,
+      d.grade_bench_m,
+      d.grade_bench_f,
+      d.grade_bench_tot,
+      d.grade_conn_m,
+      d.grade_conn_f,
+      d.grade_conn_tot,
+      d.grade_dev_m,
+      d.grade_dev_f,
+      d.grade_dev_tot,
+      d.grade_emg_m,
+      d.grade_emg_f,
+      d.grade_emg_tot,
+      d.grade_tot_m,
+      d.grade_tot_f,
+      d.grade_tot_all,
+      d.passed_total,
+      d.failed_total,
+      now,
+      now
+    )
+    .run();
+
+  return c.json({
+    ok: true,
+    action,
+    id: recordId,
+    submittedAt: now,
+    message:
+      action === 'updated'
+        ? `Updated ${d.grade_section} - ${d.subject} (${d.term}).`
+        : `Submitted ${d.grade_section} - ${d.subject} (${d.term}).`,
+  });
 });
 
 // Admin authentication
@@ -1419,6 +1672,96 @@ app.delete('/api/admin/resources/:id', async (c) => {
   }
 
   await c.env.DB.prepare('DELETE FROM resources WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+// Admin: Get ECR submission settings (key + open/closed status)
+app.get('/api/admin/ecr/config', async (c) => {
+  const cfg = await getOrInitEcrConfig(c.env.DB);
+  return c.json({
+    config: {
+      submissionKey: cfg.submission_key,
+      submissionsOpen: Number(cfg.submissions_open) === 1,
+      updatedAt: cfg.updated_at,
+    },
+  });
+});
+
+// Admin: Update ECR submission key and open/closed switch
+app.patch('/api/admin/ecr/config', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpdateEcrConfigInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid ECR settings.' }, 400);
+  }
+
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(
+    `INSERT INTO ecr_config (id, submission_key, submissions_open, updated_at)
+     VALUES (1, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       submission_key = excluded.submission_key,
+       submissions_open = excluded.submissions_open,
+       updated_at = excluded.updated_at`
+  )
+    .bind(parsed.data.submissionKey, parsed.data.submissionsOpen ? 1 : 0, now)
+    .run();
+
+  return c.json({
+    config: {
+      submissionKey: parsed.data.submissionKey,
+      submissionsOpen: parsed.data.submissionsOpen,
+      updatedAt: now,
+    },
+  });
+});
+
+// Admin: List submitted ECR data (supports schoolYear, term, search filters)
+app.get('/api/admin/ecr/submissions', async (c) => {
+  const schoolYear = (c.req.query('schoolYear') || '').trim();
+  const term = (c.req.query('term') || '').trim().toUpperCase();
+  const search = (c.req.query('search') || '').trim().toLowerCase();
+
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (schoolYear) {
+    clauses.push('school_year = ?');
+    params.push(schoolYear);
+  }
+  if (term && (term === 'TERM1' || term === 'TERM2' || term === 'TERM3')) {
+    clauses.push('term = ?');
+    params.push(term);
+  }
+  if (search) {
+    clauses.push(
+      '(LOWER(grade_section) LIKE ? OR LOWER(subject) LIKE ? OR LOWER(teacher) LIKE ? OR LOWER(track) LIKE ? OR LOWER(dept_head) LIKE ?)'
+    );
+    const pat = `%${search}%`;
+    params.push(pat, pat, pat, pat, pat);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const stmt = c.env.DB.prepare(
+    `SELECT * FROM ecr_submissions ${whereSql} ORDER BY updated_at DESC LIMIT 500`
+  );
+  const res = params.length > 0 ? await stmt.bind(...params).all() : await stmt.all();
+
+  return c.json({
+    submissions: res.results ?? [],
+  });
+});
+
+// Admin: Delete an ECR submission record
+app.delete('/api/admin/ecr/submissions/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare('SELECT id FROM ecr_submissions WHERE id = ?')
+    .bind(id)
+    .first<{ id: string }>();
+  if (!existing) {
+    return c.json({ error: 'Submission record not found.' }, 404);
+  }
+  await c.env.DB.prepare('DELETE FROM ecr_submissions WHERE id = ?').bind(id).run();
   return c.json({ ok: true });
 });
 

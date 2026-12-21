@@ -1,6 +1,8 @@
 import type {
   AdminAnalytics,
   Category,
+  EcrConfig,
+  EcrSubmission,
   LinkPreview,
   PortalPayload,
   Resource,
@@ -424,6 +426,62 @@ export async function fetchAdminAnalytics(token: string, days = 30): Promise<Adm
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as AdminAnalytics;
+}
+
+export async function fetchEcrConfig(token: string): Promise<{ config: EcrConfig }> {
+  const res = await fetch(`${API_URL}/api/admin/ecr/config`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { config: EcrConfig };
+}
+
+export async function updateEcrConfig(
+  token: string,
+  input: { submissionKey: string; submissionsOpen: boolean }
+): Promise<{ config: EcrConfig }> {
+  const res = await fetch(`${API_URL}/api/admin/ecr/config`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { config: EcrConfig };
+}
+
+export async function fetchEcrSubmissions(
+  token: string,
+  filters?: { schoolYear?: string; term?: string; search?: string }
+): Promise<{ submissions: EcrSubmission[] }> {
+  const params = new URLSearchParams();
+  if (filters?.schoolYear) params.set('schoolYear', filters.schoolYear);
+  if (filters?.term) params.set('term', filters.term);
+  if (filters?.search) params.set('search', filters.search);
+  const qs = params.toString();
+  const res = await fetch(`${API_URL}/api/admin/ecr/submissions${qs ? `?${qs}` : ''}`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { submissions: EcrSubmission[] };
+}
+
+export async function deleteEcrSubmission(token: string, id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/admin/ecr/submissions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
 }
 
 export function formatFileSize(bytes: number | null): string {

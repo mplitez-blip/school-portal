@@ -180,3 +180,93 @@ export const AdminAnalyticsSchema = z.object({
   daily: z.array(DailyAccessPointSchema),
 });
 export type AdminAnalytics = z.infer<typeof AdminAnalyticsSchema>;
+
+// E-Class Record (ECR) cloud submission schemas
+const OptionalNullableNumber = z.preprocess((val) => {
+  if (val === '' || val === null || val === undefined) return null;
+  const n = typeof val === 'number' ? val : Number(val);
+  return Number.isFinite(n) ? n : null;
+}, z.number().nullable());
+
+const NonNegIntField = z.preprocess((val) => {
+  if (val === '' || val === null || val === undefined) return 0;
+  const n = typeof val === 'number' ? val : Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+}, z.number().int().nonnegative());
+
+export const EcrConfigSchema = z.object({
+  submissionKey: z.string(),
+  submissionsOpen: z.boolean(),
+  updatedAt: z.string(),
+});
+export type EcrConfig = z.infer<typeof EcrConfigSchema>;
+
+export const UpdateEcrConfigInputSchema = z.object({
+  submissionKey: z.string().trim().min(4, 'Submission key must be at least 4 characters.').max(100),
+  submissionsOpen: z.boolean(),
+});
+export type UpdateEcrConfigInput = z.infer<typeof UpdateEcrConfigInputSchema>;
+
+export const EcrSubmitInputSchema = z.object({
+  submission_key: z.string().trim().optional(),
+  school_id: z.string().trim().max(40).optional().default(''),
+  school_year: z.string().trim().min(4, 'School Year is required.').max(30),
+  term: z.enum(['TERM1', 'TERM2', 'TERM3']),
+  grade_section: z.string().trim().min(1, 'Grade & Section is required.').max(80),
+  track: z.string().trim().max(120).optional().default(''),
+  subject_type: z.string().trim().max(120).optional().default(''),
+  subject: z.string().trim().min(1, 'Subject is required.').max(160),
+  teacher: z.string().trim().max(120).optional().default(''),
+  dept_head: z.string().trim().max(120).optional().default(''),
+  ecr_version: z.string().trim().max(40).optional().default(''),
+  exam_hps: OptionalNullableNumber.optional().default(null),
+  exam_adv_m: NonNegIntField.optional().default(0),
+  exam_adv_f: NonNegIntField.optional().default(0),
+  exam_adv_tot: NonNegIntField.optional().default(0),
+  exam_bench_m: NonNegIntField.optional().default(0),
+  exam_bench_f: NonNegIntField.optional().default(0),
+  exam_bench_tot: NonNegIntField.optional().default(0),
+  exam_conn_m: NonNegIntField.optional().default(0),
+  exam_conn_f: NonNegIntField.optional().default(0),
+  exam_conn_tot: NonNegIntField.optional().default(0),
+  exam_dev_m: NonNegIntField.optional().default(0),
+  exam_dev_f: NonNegIntField.optional().default(0),
+  exam_dev_tot: NonNegIntField.optional().default(0),
+  exam_emg_m: NonNegIntField.optional().default(0),
+  exam_emg_f: NonNegIntField.optional().default(0),
+  exam_emg_tot: NonNegIntField.optional().default(0),
+  exam_tot_m: NonNegIntField.optional().default(0),
+  exam_tot_f: NonNegIntField.optional().default(0),
+  exam_tot_all: NonNegIntField.optional().default(0),
+  exam_mean: OptionalNullableNumber.optional().default(null),
+  exam_mps: OptionalNullableNumber.optional().default(null),
+  exam_stdev: OptionalNullableNumber.optional().default(null),
+  grade_adv_m: NonNegIntField.optional().default(0),
+  grade_adv_f: NonNegIntField.optional().default(0),
+  grade_adv_tot: NonNegIntField.optional().default(0),
+  grade_bench_m: NonNegIntField.optional().default(0),
+  grade_bench_f: NonNegIntField.optional().default(0),
+  grade_bench_tot: NonNegIntField.optional().default(0),
+  grade_conn_m: NonNegIntField.optional().default(0),
+  grade_conn_f: NonNegIntField.optional().default(0),
+  grade_conn_tot: NonNegIntField.optional().default(0),
+  grade_dev_m: NonNegIntField.optional().default(0),
+  grade_dev_f: NonNegIntField.optional().default(0),
+  grade_dev_tot: NonNegIntField.optional().default(0),
+  grade_emg_m: NonNegIntField.optional().default(0),
+  grade_emg_f: NonNegIntField.optional().default(0),
+  grade_emg_tot: NonNegIntField.optional().default(0),
+  grade_tot_m: NonNegIntField.optional().default(0),
+  grade_tot_f: NonNegIntField.optional().default(0),
+  grade_tot_all: NonNegIntField.optional().default(0),
+  passed_total: NonNegIntField.optional().default(0),
+  failed_total: NonNegIntField.optional().default(0),
+});
+export type EcrSubmitInput = z.infer<typeof EcrSubmitInputSchema>;
+
+export const EcrSubmissionSchema = EcrSubmitInputSchema.omit({ submission_key: true }).extend({
+  id: z.string(),
+  submitted_at: z.string(),
+  updated_at: z.string(),
+});
+export type EcrSubmission = z.infer<typeof EcrSubmissionSchema>;
