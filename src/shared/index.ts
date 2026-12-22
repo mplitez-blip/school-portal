@@ -298,3 +298,22 @@ export const ResetCoordinatorPasswordInputSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters.').max(128),
 });
 export type ResetCoordinatorPasswordInput = z.infer<typeof ResetCoordinatorPasswordInputSchema>;
+
+// Consolidator subject notes / remarks
+export const EcrSubjectNoteSchema = z.object({
+  school_year: z.string(),
+  term: z.string(),
+  subject: z.string(),
+  notes: z.string(),
+  updated_by: z.string(),
+  updated_at: z.string(),
+});
+export type EcrSubjectNote = z.infer<typeof EcrSubjectNoteSchema>;
+
+export const UpsertEcrSubjectNoteInputSchema = z.object({
+  school_year: z.string().trim().min(1).max(32),
+  term: z.enum(['TERM1', 'TERM2', 'TERM3']),
+  subject: z.string().trim().min(1).max(200),
+  notes: z.string().max(4000).default(''),
+});
+export type UpsertEcrSubjectNoteInput = z.infer<typeof UpsertEcrSubjectNoteInputSchema>;

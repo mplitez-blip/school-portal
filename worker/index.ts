@@ -17,6 +17,7 @@ import {
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
   UpdateSubcategoryInputSchema,
+  UpsertEcrSubjectNoteInputSchema,
 } from '../src/shared';
 import {
   createAdminToken,
@@ -728,6 +729,7 @@ const requireCoordinator = createMiddleware<{ Bindings: Env; Variables: AppVaria
 
 app.use('/api/coordinator/me', requireCoordinator);
 app.use('/api/coordinator/submissions', requireCoordinator);
+app.use('/api/coordinator/notes', requireCoordinator);
 
 app.get('/api/coordinator/me', (c) => {
   const coord = c.get('coordinator');
@@ -747,6 +749,71 @@ app.get('/api/coordinator/submissions', async (c) => {
   ).all();
   return c.json({
     submissions: res.results ?? [],
+  });
+});
+
+app.get('/api/coordinator/notes', async (c) => {
+  const res = await c.env.DB.prepare(
+    'SELECT school_year, term, subject, notes, updated_by, updated_at FROM ecr_subject_notes ORDER BY school_year DESC, term ASC, subject ASC'
+  ).all();
+  return c.json({
+    notes: res.results ?? [],
+  });
+});
+
+app.put('/api/coordinator/notes', async (c) => {
+  const coord = c.get('coordinator');
+  const body = await c.req.json().catch(() => null);
+  const parsed = UpsertEcrSubjectNoteInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid note payload.' }, 400);
+  }
+
+  const { school_year, term, subject } = parsed.data;
+  const cleanedNotes = parsed.data.notes.replace(/\r\n/g, '\n').trim();
+  const now = new Date().toISOString();
+  const updatedBy = coord.displayName || coord.username;
+
+  if (!cleanedNotes) {
+    await c.env.DB.prepare(
+      'DELETE FROM ecr_subject_notes WHERE school_year = ? AND term = ? AND subject = ?'
+    )
+      .bind(school_year, term, subject)
+      .run();
+    return c.json({
+      ok: true,
+      note: {
+        school_year,
+        term,
+        subject,
+        notes: '',
+        updated_by: updatedBy,
+        updated_at: now,
+      },
+    });
+  }
+
+  await c.env.DB.prepare(
+    `INSERT INTO ecr_subject_notes (school_year, term, subject, notes, updated_by, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(school_year, term, subject) DO UPDATE SET
+       notes = excluded.notes,
+       updated_by = excluded.updated_by,
+       updated_at = excluded.updated_at`
+  )
+    .bind(school_year, term, subject, cleanedNotes, updatedBy, now)
+    .run();
+
+  return c.json({
+    ok: true,
+    note: {
+      school_year,
+      term,
+      subject,
+      notes: cleanedNotes,
+      updated_by: updatedBy,
+      updated_at: now,
+    },
   });
 });
 

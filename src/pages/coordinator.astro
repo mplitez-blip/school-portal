@@ -15,21 +15,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </svg>
           <img id="coord-logo-img" class="brand-logo" width="48" height="48" alt="" decoding="async" hidden />
         </div>
-        <div>
+        <div class="coord-brand-text">
           <h1 id="main-content" tabindex="-1" class="brand-title">Coordinator ECR Dashboard</h1>
           <p id="coord-school-subtitle" class="brand-tagline">View, filter, and analyze submitted E-Class Record term reports</p>
         </div>
       </div>
 
-      <nav class="header-actions" aria-label="Coordinator">
+      <nav class="header-actions coord-header-actions" aria-label="Coordinator">
         <span id="coord-user-badge" class="coord-user-pill" hidden></span>
-        <a href="/" class="btn btn-ghost-light">Teacher Portal</a>
-        <button id="coord-sign-out-btn" type="button" class="btn btn-ghost-light" hidden>Sign Out</button>
+        <a href="/" class="btn btn-ghost-light btn-sm">Teacher Portal</a>
+        <button id="coord-sign-out-btn" type="button" class="btn btn-ghost-light btn-sm" hidden>Sign Out</button>
       </nav>
     </div>
   </header>
 
-  <main class="container coord-container" style="padding-block: 1.5rem 2.5rem; flex: 1;">
+  <main class="container coord-container coord-main">
     <!-- Coordinator Sign-In Card -->
     <section id="coord-login-section" class="panel-card" style="max-inline-size: 480px; margin-inline: auto;">
       <h2 id="coord-login-heading">Coordinator Sign In</h2>
@@ -86,24 +86,46 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <!-- Authenticated Coordinator Workspace -->
     <div id="coord-dashboard-section" hidden>
       <div id="coord-global-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+      <div id="coord-sort-status" class="visually-hidden" role="status"></div>
 
-      <!-- Assignment Filters Bar -->
+      <!-- Assignment Filters Bar (collapsible on mobile so KPIs & reports stay above the fold) -->
       <section class="panel-card coord-filter-card" aria-label="Filter submissions by assignment">
         <div class="coord-filter-top">
-          <div>
-            <h2 style="margin: 0 0 0.2rem; font-size: 1.05rem;">Assignment Filters</h2>
-            <p class="panel-subtitle" style="margin: 0;">
-              KPIs and the detailed table update automatically as you filter.
+          <div class="coord-filter-heading-wrap">
+            <h2 class="coord-section-title">Assignment Filters</h2>
+            <p class="panel-subtitle coord-filter-sub">
+              KPIs and section reports update automatically as you filter.
             </p>
           </div>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button id="coord-reset-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset Filters</button>
+          <div class="coord-filter-actions">
+            <button
+              id="coord-toggle-filters-btn"
+              type="button"
+              class="btn btn-secondary btn-sm coord-mobile-filter-toggle"
+              aria-expanded="false"
+              aria-controls="coord-filter-panel"
+            >
+              <span id="coord-filter-toggle-label">Filters</span>
+            </button>
+            <button id="coord-reset-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset</button>
             <button id="coord-refresh-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
-            <button id="coord-export-csv-btn" type="button" class="btn btn-primary btn-sm">Export Filtered CSV</button>
+            <button id="coord-export-csv-btn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
+            <button id="coord-export-xlsx-btn" type="button" class="btn btn-primary btn-sm">Export Consolidator (.xlsx)</button>
           </div>
         </div>
 
-        <div class="coord-filter-grid">
+        <!-- Always-visible Quick Search on mobile & desktop -->
+        <div class="coord-search-bar">
+          <label for="flt-search" class="visually-hidden">Quick Search</label>
+          <input
+            id="flt-search"
+            type="search"
+            class="input coord-search-input"
+            placeholder="Quick search: teacher, dept. head, section, subject…"
+          />
+        </div>
+
+        <div id="coord-filter-panel" class="coord-filter-grid">
           <div class="coord-field">
             <label for="flt-sy">School Year</label>
             <select id="flt-sy" class="input"><option value="">All School Years</option></select>
@@ -152,11 +174,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <label for="flt-section">Section</label>
             <select id="flt-section" class="input"><option value="">All Sections</option></select>
           </div>
-
-          <div class="coord-field coord-field-search">
-            <label for="flt-search">Quick Search</label>
-            <input id="flt-search" type="search" class="input" placeholder="Teacher, Dept. Head, Section, Subject…" />
-          </div>
         </div>
       </section>
 
@@ -183,61 +200,151 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <span id="ckpi-passrate-sub" class="kpi-sub">Passed / Failed</span>
         </article>
         <article class="kpi-card">
-          <span class="kpi-label">Advancing + Benchmarking</span>
+          <span class="kpi-label">Adv + Bench (≥80%)</span>
           <strong id="ckpi-advbench" class="kpi-value">—</strong>
-          <span id="ckpi-advbench-sub" class="kpi-sub">Term exam ≥ 80%</span>
+          <span id="ckpi-advbench-sub" class="kpi-sub">Term exam proficiency</span>
         </article>
         <article class="kpi-card">
-          <span class="kpi-label">Failed / Needs Intervention</span>
+          <span class="kpi-label">Needs Intervention</span>
           <strong id="ckpi-failed" class="kpi-value">—</strong>
           <span id="ckpi-failed-sub" class="kpi-sub">Final grade &lt; 75</span>
         </article>
       </section>
 
-      <!-- Detailed Sortable Table (1 Row Per Section, All Data Visible) -->
-      <section class="panel-card" style="padding: 1rem;">
-        <div class="coord-table-header">
+      <!-- Detailed Section Report -->
+      <section class="panel-card coord-report-card">
+        <div class="coord-report-top">
           <div>
-            <h2 style="margin: 0; font-size: 1.05rem;">Detailed Section Report (1 Row per Section)</h2>
+            <h2 id="coord-table-heading" class="coord-section-title">Detailed Section Report</h2>
             <p id="coord-table-meta" class="panel-subtitle" style="margin: 0.15rem 0 0;">
-              Click any column header to sort ascending or descending. Scroll horizontally to view all 54 metrics.
+              Select a view preset or click any section row to inspect its complete DepEd DATA report.
             </p>
+          </div>
+
+          <div class="coord-layout-switch" role="group" aria-label="Display layout">
+            <button id="layout-table-btn" type="button" class="seg-btn" aria-pressed="true">Table</button>
+            <button id="layout-cards-btn" type="button" class="seg-btn" aria-pressed="false">Cards</button>
+            <button id="layout-consolidator-btn" type="button" class="seg-btn" aria-pressed="false">Consolidator</button>
           </div>
         </div>
 
-        <div class="coord-table-wrap">
+        <!-- View Preset Tabs + M/F Breakdown Toggle -->
+        <div id="coord-report-toolbar" class="coord-toolbar">
+          <div class="coord-presets-scroll">
+            <div id="coord-preset-group" class="coord-presets" role="group" aria-label="Report columns preset">
+              <button type="button" class="preset-pill" data-preset="overview" aria-pressed="true">Overview</button>
+              <button type="button" class="preset-pill" data-preset="exam" aria-pressed="false">Exam Proficiency</button>
+              <button type="button" class="preset-pill" data-preset="grades" aria-pressed="false">Final Grades</button>
+              <button type="button" class="preset-pill" data-preset="all" aria-pressed="false">All 54 Columns</button>
+            </div>
+          </div>
+
+          <div class="coord-toolbar-right">
+            <label id="coord-mf-wrap" class="coord-mf-toggle" hidden>
+              <input id="coord-mf-checkbox" type="checkbox" />
+              <span>Show M / F Breakdown</span>
+            </label>
+
+            <!-- Sort bar (shown in Cards layout so mobile users can sort easily) -->
+            <div id="coord-mobile-sort-bar" class="coord-mobile-sort" hidden>
+              <label for="mobile-sort-select" class="visually-hidden">Sort sections by</label>
+              <select id="mobile-sort-select" class="input coord-sort-select"></select>
+              <button id="mobile-sort-dir-btn" type="button" class="btn btn-secondary btn-sm coord-sort-dir-btn" aria-label="Toggle sort direction">
+                ↓ Desc
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TABLE LAYOUT (Sticky Left Section/Subject + Sticky Header + Sticky Totals Footer) -->
+        <div
+          id="coord-table-region"
+          tabindex="0"
+          role="region"
+          aria-labelledby="coord-table-heading"
+          class="coord-table-wrap"
+        >
           <table id="coord-detail-table" class="coord-table">
+            <caption class="visually-hidden">Detailed section report showing 1 row per submitted section</caption>
             <thead>
-              <tr class="coord-group-row">
-                <th colspan="10" class="grp-meta">Section &amp; Assignment</th>
-                <th colspan="7" class="grp-stats">Term Exam Statistics</th>
-                <th colspan="15" class="grp-exam">Term Exam Proficiency Breakdown (M / F / Total)</th>
-                <th colspan="18" class="grp-grade">Final Grade Descriptors (M / F / Total)</th>
-                <th colspan="4" class="grp-outcome">Outcomes</th>
-              </tr>
+              <tr id="coord-group-row" class="coord-group-row"></tr>
               <tr id="coord-col-headers" class="coord-col-row"></tr>
             </thead>
             <tbody id="coord-detail-tbody"></tbody>
+            <tfoot id="coord-detail-tfoot"></tfoot>
           </table>
+        </div>
+
+        <!-- CARD LAYOUT (Mobile-first scannable cards; also available on desktop via toggle) -->
+        <div id="coord-cards-region" class="coord-cards-grid" hidden></div>
+
+        <!-- SUBJECT CONSOLIDATOR VIEW (Matches DepEd Multi-Sheet Consolidator Template) -->
+        <div id="coord-consolidator-region" class="consol-region" hidden>
+          <div class="consol-top-bar">
+            <div class="coord-presets-scroll">
+              <div id="consol-subject-tabs" class="coord-presets" role="group" aria-label="Filter consolidator by subject"></div>
+            </div>
+            <div class="consol-actions">
+              <button id="consol-print-btn" type="button" class="btn btn-secondary btn-sm">Print / PDF</button>
+              <button id="consol-export-xlsx-btn" type="button" class="btn btn-primary btn-sm">Export Consolidator (.xlsx)</button>
+            </div>
+          </div>
+          <div id="consol-sheets-list" class="consol-sheets-list"></div>
         </div>
       </section>
     </div>
   </main>
 
-  <style>
+  <!-- Native Modal Dialog: Complete DepEd Section DATA Report Card -->
+  <dialog id="coord-detail-dialog" class="detail-dialog" closedby="any" aria-labelledby="detail-dialog-title">
+    <div class="detail-dialog-head">
+      <div class="detail-dialog-heading-wrap">
+        <h1 id="detail-dialog-title" class="detail-dialog-title">Section Report</h1>
+        <p id="detail-dialog-sub" class="detail-dialog-sub"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm detail-close-btn" aria-label="Close section report">
+          Close ✕
+        </button>
+      </form>
+    </div>
+
+    <div id="detail-dialog-body" class="detail-dialog-body"></div>
+  </dialog>
+
+  <style is:global>
     .coord-container {
       width: min(100% - 1.5rem, 1600px);
+    }
+
+    .coord-main {
+      padding-block: 1.25rem 2.5rem;
+      flex: 1;
+    }
+
+    .coord-brand-text {
+      min-inline-size: 0;
+    }
+
+    .coord-header-actions {
+      gap: 0.5rem;
     }
 
     .coord-user-pill {
       display: inline-flex;
       align-items: center;
-      padding: 0.35rem 0.7rem;
+      padding: 0.35rem 0.75rem;
       border-radius: 999px;
       background: rgb(255 255 255 / 0.16);
       color: #ffffff;
       font-size: 0.82rem;
       font-weight: 600;
+    }
+
+    .coord-section-title {
+      margin: 0;
+      font-size: 1.05rem;
+      line-height: 1.25;
     }
 
     .coord-filter-card {
@@ -250,8 +357,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.85rem;
+      gap: 0.65rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .coord-filter-sub {
+      margin: 0.15rem 0 0;
+      font-size: 0.86rem;
+    }
+
+    .coord-filter-actions {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .coord-filter-actions .btn-sm {
+      min-block-size: 38px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .coord-mobile-filter-toggle {
+      display: none;
+    }
+
+    .coord-search-bar {
+      margin-bottom: 0.75rem;
+    }
+
+    .coord-search-input {
+      min-block-size: 42px;
+      padding: 0.45rem 0.75rem;
+      font-size: max(1rem, 0.92rem);
     }
 
     .coord-filter-grid {
@@ -265,10 +403,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       display: flex;
       flex-direction: column;
       gap: 0.25rem;
+      min-inline-size: 0;
     }
 
     .coord-field label {
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
       color: var(--ink-muted);
       text-transform: uppercase;
@@ -276,40 +415,179 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     .coord-field .input {
-      padding: 0.45rem 0.6rem;
-      font-size: 0.88rem;
+      min-block-size: 40px;
+      padding: 0.4rem 0.6rem;
+      font-size: 0.9rem;
     }
 
-    .coord-field-search {
-      grid-column: span 2;
-    }
-
-    @media (max-width: 640px) {
-      .coord-field-search {
-        grid-column: span 1;
-      }
-    }
-
+    /* KPI Grid */
     .coord-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 0.75rem;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.7rem;
       margin-bottom: 1rem;
     }
 
-    .coord-table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 0.75rem;
+    @media (max-width: 1200px) {
+      .coord-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
 
+    /* Report Card */
+    .coord-report-card {
+      padding: 1rem;
+    }
+
+    .coord-report-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .coord-layout-switch {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      min-block-size: 36px;
+      padding: 0.3rem 0.75rem;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-muted);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Toolbar: View Presets + M/F Toggle + Mobile Sort */
+    .coord-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem 1rem;
+      margin-bottom: 0.8rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .coord-presets-scroll {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      scrollbar-width: thin;
+      padding-bottom: 2px;
+    }
+
+    .coord-presets {
+      display: inline-flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    .preset-pill {
+      flex: none;
+      min-block-size: 38px;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .preset-pill:hover {
+      border-color: var(--accent);
+      background: #f0f9ff;
+    }
+
+    .preset-pill[aria-pressed="true"] {
+      background: #17375d;
+      border-color: #17375d;
+      color: #ffffff;
+    }
+
+    .coord-toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .coord-mf-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-block-size: 38px;
+      padding: 0.25rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .coord-mf-toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: #17375d;
+      cursor: pointer;
+    }
+
+    .coord-mobile-sort {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      width: 100%;
+    }
+
+    .coord-sort-select {
+      flex: 1 1 auto;
+      min-block-size: 40px;
+      padding: 0.35rem 0.6rem;
+      font-size: 0.9rem;
+    }
+
+    .coord-sort-dir-btn {
+      flex: none;
+      min-block-size: 40px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.84rem;
+      white-space: nowrap;
+    }
+
+    /* Sticky Scrollable Table */
     .coord-table-wrap {
       overflow: auto;
-      max-block-size: 68vh;
+      max-block-size: min(68vh, 660px);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       background: var(--surface);
+      container-type: inline-size;
     }
 
     .coord-table {
@@ -317,29 +595,40 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       min-width: 100%;
       border-collapse: separate;
       border-spacing: 0;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-variant-numeric: tabular-nums;
     }
 
     .coord-table th,
     .coord-table td {
-      padding: 0.42rem 0.55rem;
+      padding: 0.48rem 0.6rem;
       border-right: 1px solid #e2e8f0;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
+      vertical-align: middle;
     }
 
+    /* Sticky Top Group Row */
     .coord-group-row th {
       position: sticky;
-      top: 0;
-      z-index: 4;
-      font-size: 0.73rem;
+      inset-block-start: 0;
+      z-index: 5;
+      font-size: 0.71rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: #ffffff;
       text-align: center;
-      padding: 0.4rem 0.6rem;
+      padding: 0.38rem 0.6rem;
+      border-bottom: 1px solid rgb(255 255 255 / 0.2);
+    }
+
+    .coord-group-row th.sticky-col {
+      inset-inline-start: 0;
+      z-index: 8;
+      text-align: left;
+      background: #17375d;
+      box-shadow: 2px 0 6px -2px rgb(15 23 42 / 0.25);
     }
 
     .grp-meta { background: #17375d; }
@@ -348,15 +637,102 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     .grp-grade { background: #4338ca; }
     .grp-outcome { background: #15803d; }
 
+    /* Sticky Second Header Row */
     .coord-col-row th {
       position: sticky;
-      top: 29px;
-      z-index: 3;
+      inset-block-start: 27px;
+      z-index: 4;
       background: #f8fafc;
       color: var(--ink);
       font-weight: 700;
       border-bottom: 2px solid #cbd5e1;
       padding: 0;
+    }
+
+    .coord-col-row th.sticky-col {
+      inset-inline-start: 0;
+      z-index: 7;
+      background: #f1f5f9;
+      box-shadow: 2px 0 6px -2px rgb(15 23 42 / 0.16);
+    }
+
+    .coord-col-row th.col-action-hdr {
+      padding: 0.45rem 0.55rem;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    /* Frozen Row Header (Section & Subject) */
+    .coord-table tbody th.sticky-col {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 2;
+      background: #ffffff;
+      text-align: left;
+      font-weight: 400;
+      min-inline-size: 205px;
+      max-inline-size: 265px;
+      white-space: normal;
+      box-shadow: 2px 0 6px -2px rgb(15 23 42 / 0.12);
+    }
+
+    .coord-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .coord-table tbody tr:nth-child(even) th.sticky-col {
+      background: #f8fafc;
+    }
+
+    .coord-table tbody tr.coord-data-row {
+      cursor: pointer;
+    }
+
+    .coord-table tbody tr.coord-data-row:hover td,
+    .coord-table tbody tr.coord-data-row:hover th.sticky-col {
+      background: #eff6ff;
+    }
+
+    .sec-cell-primary {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+
+    .sec-cell-subject {
+      font-size: 0.77rem;
+      color: #334155;
+      line-height: 1.25;
+      margin-top: 0.1rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .lvl-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.05rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      flex: none;
+    }
+
+    .lvl-chip-jhs {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .lvl-chip-shs {
+      background: #ede9fe;
+      color: #5b21b6;
     }
 
     .coord-sort-btn {
@@ -365,7 +741,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       justify-content: space-between;
       gap: 0.3rem;
       width: 100%;
-      padding: 0.45rem 0.55rem;
+      min-block-size: 34px;
+      padding: 0.4rem 0.55rem;
       border: 0;
       background: transparent;
       color: inherit;
@@ -379,21 +756,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     .coord-sort-btn .sort-ind {
-      font-size: 0.7rem;
-      color: #64748b;
+      font-size: 0.68rem;
+      color: #94a3b8;
     }
 
-    .coord-col-row th[aria-sort="ascending"] .sort-ind,
-    .coord-col-row th[aria-sort="descending"] .sort-ind {
+    .coord-col-row th[aria-sort="ascending"] .sort-ind::after {
+      content: "▲";
       color: #1d4ed8;
     }
 
-    .coord-table tbody tr:nth-child(even) td {
-      background: #f8fafc;
+    .coord-col-row th[aria-sort="descending"] .sort-ind::after {
+      content: "▼";
+      color: #1d4ed8;
     }
 
-    .coord-table tbody tr:hover td {
-      background: #eff6ff;
+    .coord-col-row th:not([aria-sort]) .sort-ind::after {
+      content: "↕";
     }
 
     .coord-cell-num {
@@ -404,50 +782,849 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       text-align: center;
     }
 
-    .coord-mps-strong {
+    .coord-cell-tot {
+      background: rgb(241 245 249 / 0.72);
+      font-weight: 600;
+    }
+
+    /* Color-coded Metric Pills */
+    .metric-pill {
+      display: inline-block;
+      padding: 0.14rem 0.48rem;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      line-height: 1.3;
+    }
+
+    .pill-good {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill-warn {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .pill-low {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .pill-neutral {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .row-view-btn {
+      padding: 0.25rem 0.55rem;
+      min-block-size: 28px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--accent);
+      font: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .row-view-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* Sticky Totals Footer */
+    .coord-table tfoot td,
+    .coord-table tfoot th {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 4;
+      background: #eef2ff;
+      color: #0f172a;
+      font-weight: 700;
+      border-top: 2px solid #94a3b8;
+      border-bottom: 0;
+    }
+
+    .coord-table tfoot th.sticky-col {
+      inset-inline-start: 0;
+      z-index: 6;
+      background: #e0e7ff;
+      text-align: left;
+      box-shadow: 2px 0 6px -2px rgb(15 23 42 / 0.18);
+    }
+
+    /* Mobile-Friendly Cards Grid */
+    .coord-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+      gap: 0.75rem;
+    }
+
+    .sec-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sec-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .sec-card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+
+    .sec-card-subject {
+      margin: 0.15rem 0 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #1e3a5f;
+      line-height: 1.25;
+    }
+
+    .sec-card-meta {
+      margin: 0.2rem 0 0;
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    .sec-card-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.25rem;
+      flex: none;
+    }
+
+    .term-badge {
+      padding: 0.12rem 0.45rem;
+      border-radius: 6px;
+      background: #17375d;
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .sec-card-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.4rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.4rem;
+      text-align: center;
+    }
+
+    .sec-stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+    }
+
+    .sec-stat-lbl {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .sec-stat-val {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sec-card-tiers {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.3rem;
+      text-align: center;
+    }
+
+    .tier-chip {
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 0.3rem 0.2rem;
+    }
+
+    .tier-chip-lbl {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .tier-chip-val {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sec-card-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-top: 0.35rem;
+      border-top: 1px solid #f1f5f9;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    .sec-card-open-btn {
+      min-block-size: 38px;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.82rem;
+    }
+
+    /* Native Modal Dialog: Section DATA Report Card */
+    .detail-dialog {
+      width: min(94vw, 840px);
+      max-block-size: min(90dvh, 860px);
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 24px 48px rgb(15 23 42 / 0.28);
+      overflow: hidden;
+    }
+
+    .detail-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* MANDATORY per Modern Web Guidance: prevent page scroll under modal */
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgb(15 23 42 / 0.55);
+      backdrop-filter: blur(2px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .detail-dialog-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: #17375d;
+      color: #ffffff;
+      flex: none;
+    }
+
+    .detail-dialog-heading-wrap {
+      min-inline-size: 0;
+    }
+
+    .detail-dialog-title {
+      margin: 0;
+      font-size: clamp(1.02rem, 2.5vw, 1.2rem);
+      line-height: 1.25;
+    }
+
+    .detail-dialog-sub {
+      margin: 0.25rem 0 0;
+      font-size: 0.84rem;
+      color: rgb(255 255 255 / 0.86);
+    }
+
+    .detail-close-btn {
+      min-block-size: 38px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.84rem;
+      background: rgb(255 255 255 / 0.14);
+      color: #ffffff;
+      border-color: rgb(255 255 255 / 0.35);
+      white-space: nowrap;
+    }
+
+    .detail-close-btn:hover {
+      background: rgb(255 255 255 / 0.25);
+    }
+
+    .detail-dialog-body {
+      padding: 1rem 1.25rem 1.25rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.55rem 0.85rem;
+      padding: 0.75rem 0.9rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem;
+    }
+
+    .detail-meta-item span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .detail-meta-item strong {
+      color: var(--ink);
+    }
+
+    .detail-stat-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    .detail-stat-box {
+      padding: 0.6rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid #cbd5e1;
+      background: var(--surface);
+      text-align: center;
+    }
+
+    .detail-stat-box span {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .detail-stat-box strong {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 1.05rem;
+      color: #0f4c75;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detail-subtable-wrap {
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+    }
+
+    .detail-subtable-title {
+      margin: 0 0 0.4rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #17375d;
+    }
+
+    .detail-subtable {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detail-subtable th,
+    .detail-subtable td {
+      padding: 0.42rem 0.55rem;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: right;
+    }
+
+    .detail-subtable th:first-child,
+    .detail-subtable td:first-child {
+      text-align: left;
+    }
+
+    .detail-subtable thead th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .detail-subtable tfoot td {
+      background: #eef2ff;
+      font-weight: 700;
+      border-top: 2px solid #94a3b8;
+      border-bottom: 0;
+    }
+
+    .remark-pass {
+      color: #166534;
+      font-weight: 700;
+    }
+
+    .remark-fail {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
+    /* Responsive Breakpoints (Tablet & Phone) */
+    @media (max-width: 767px) {
+      .coord-container {
+        width: calc(100% - 1rem);
+      }
+
+      .coord-main {
+        padding-block: 0.85rem 2rem;
+      }
+
+      .coord-filter-card,
+      .coord-report-card {
+        padding: 0.85rem;
+      }
+
+      .coord-filter-sub {
+        display: none;
+      }
+
+      .coord-mobile-filter-toggle {
+        display: inline-flex;
+      }
+
+      .coord-filter-grid[data-mobile-collapsed="true"] {
+        display: none;
+      }
+
+      .coord-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+        margin-top: 0.25rem;
+      }
+
+      .coord-field .input {
+        font-size: 16px; /* Prevents iOS Safari zoom on select/input focus */
+      }
+
+      .coord-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+      }
+
+      .coord-kpi-grid .kpi-card {
+        padding: 0.7rem 0.75rem;
+      }
+
+      .coord-kpi-grid .kpi-value {
+        font-size: 1.25rem;
+      }
+
+      .coord-kpi-grid .kpi-sub {
+        font-size: 0.74rem;
+      }
+
+      .coord-table tbody th.sticky-col {
+        min-inline-size: 155px;
+        max-inline-size: 185px;
+      }
+
+      .coord-toolbar-right {
+        width: 100%;
+      }
+
+      .detail-dialog {
+        width: 96vw;
+        max-block-size: 92dvh;
+      }
+
+      .detail-dialog-head,
+      .detail-dialog-body {
+        padding-inline: 0.85rem;
+      }
+
+      .detail-stat-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 420px) {
+      .coord-filter-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .sec-card-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Subject Consolidator View */
+    .consol-region {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .consol-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding-bottom: 0.7rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .consol-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .consol-actions .btn-sm {
+      min-block-size: 38px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.84rem;
+    }
+
+    .consol-sheets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .consol-sheet-card {
+      border: 1.5px solid #cbd5e1;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .consol-sheet-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      padding: 0.8rem 1rem;
+      background: #17375d;
+      color: #ffffff;
+    }
+
+    .consol-sheet-title {
+      margin: 0;
+      font-size: clamp(0.98rem, 2vw, 1.12rem);
+      font-weight: 700;
+    }
+
+    .consol-sheet-meta {
+      font-size: 0.8rem;
+      color: rgb(255 255 255 / 0.85);
+      margin-top: 0.1rem;
+    }
+
+    .consol-sheet-body {
+      padding: 0.95rem 1rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .consol-block-title {
+      margin: 0 0 0.4rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #17375d;
+    }
+
+    .consol-tbl-scroll {
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+    }
+
+    .consol-tbl {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .consol-tbl th,
+    .consol-tbl td {
+      padding: 0.38rem 0.5rem;
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .consol-tbl thead tr.consol-hdr-main th {
+      background: #17375d;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.74rem;
+      letter-spacing: 0.02em;
+    }
+
+    .consol-tbl thead tr.consol-hdr-sub th {
+      background: #dce6f1;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.73rem;
+    }
+
+    .consol-tbl th.consol-sec-col,
+    .consol-tbl td.consol-sec-col {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 2;
+      text-align: left;
+      min-inline-size: 135px;
+      font-weight: 600;
+      background: #ffffff;
+      box-shadow: 2px 0 5px -2px rgb(15 23 42 / 0.14);
+    }
+
+    .consol-tbl thead th.consol-sec-col {
+      z-index: 4;
+      background: #17375d;
+      color: #ffffff;
+    }
+
+    .consol-tbl tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .consol-tbl tbody tr:nth-child(even) td.consol-sec-col {
+      background: #f8fafc;
+    }
+
+    .consol-tbl td.consol-tot-col {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+
+    .consol-tbl tr.consol-row-tot td {
+      background: #f1f5f9;
+      font-weight: 700;
+      border-top: 2px solid #94a3b8;
+    }
+
+    .consol-tbl tr.consol-row-yellow td {
+      background: #fef08a;
+      color: #0f172a;
+      font-weight: 700;
+      border-top: 1.5px solid #ca8a04;
+    }
+
+    .consol-mps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 0.45rem;
+    }
+
+    .consol-mps-item {
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.6rem;
+      background: #f8fafc;
+      text-align: center;
+    }
+
+    .consol-mps-item.is-avg {
+      background: #fef9c3;
+      border-color: #eab308;
+    }
+
+    .consol-mps-sec {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .consol-mps-val {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 0.96rem;
       font-weight: 700;
       color: #0f4c75;
+      font-variant-numeric: tabular-nums;
     }
 
-    .coord-pass-good {
-      font-weight: 700;
-      color: #15803d;
+    /* Persisted Notes / Remarks box */
+    .consol-notes-box {
+      border: 1px solid #fcd34d;
+      border-radius: var(--radius-sm);
+      background: #fffbeb;
+      padding: 0.75rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
     }
 
-    .coord-pass-warn {
-      font-weight: 700;
-      color: #b45309;
+    .consol-notes-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
     }
 
-    .coord-pass-low {
+    .consol-notes-label {
+      font-size: 0.82rem;
       font-weight: 700;
+      color: #92400e;
+    }
+
+    .consol-notes-meta {
+      font-size: 0.75rem;
+      color: #78350f;
+    }
+
+    .consol-notes-input {
+      width: 100%;
+      min-block-size: 68px;
+      padding: 0.5rem 0.65rem;
+      border: 1.5px solid #f59e0b;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+      font-size: max(1rem, 0.88rem);
+      line-height: 1.4;
+      resize: vertical;
+    }
+
+    .consol-notes-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .consol-notes-status {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #166534;
+    }
+
+    .consol-notes-status.is-err {
       color: #b91c1c;
+    }
+
+    .consol-notes-save-btn {
+      min-block-size: 36px;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.82rem;
+    }
+
+    @media print {
+      .site-header,
+      .coord-filter-card,
+      .coord-kpi-grid,
+      .coord-report-top,
+      .coord-toolbar,
+      .consol-top-bar,
+      .consol-notes-foot,
+      .skip-link {
+        display: none !important;
+      }
+
+      .coord-container {
+        width: 100% !important;
+        max-width: none !important;
+      }
+
+      .coord-report-card {
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+
+      .consol-sheet-card {
+        break-after: page;
+        page-break-after: always;
+        box-shadow: none !important;
+      }
+
+      .consol-sheet-card:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .consol-notes-input {
+        border: 1px solid #94a3b8 !important;
+      }
     }
   </style>
 
   <script>
+    import type { EcrSubjectNote } from '../shared';
     import {
       clearCoordinatorToken,
       coordinatorLogin,
+      fetchCoordinatorNotes,
       fetchCoordinatorSubmissions,
       fetchPortal,
       getSavedCoordinatorToken,
       resolveApiAssetUrl,
+      saveCoordinatorNote,
       saveCoordinatorToken,
       verifyCoordinatorSession,
     } from '../lib/api';
     import {
+      buildConsolidatorGroups,
+      generateConsolidatorXlsx,
+      makeSubjectNoteKey,
+      type SubjectConsolidationGroup,
+    } from '../lib/coordinator-consolidator';
+    import {
       COORDINATOR_TABLE_COLUMNS,
+      MOBILE_SORT_OPTIONS,
+      buildGroupSpans,
       computeCoordinatorKpis,
+      countActiveFilters,
       enrichSubmission,
       escapeCsvCell,
       filterSubmissions,
+      fmtNum,
+      fmtPct,
+      fmtShortDate,
+      getVisibleColumns,
       sortSubmissions,
       uniqueSorted,
       type CoordinatorFilterState,
       type EnrichedSubmission,
       type SchoolLevel,
+      type SortKey,
       type SortState,
+      type TableViewPreset,
     } from '../lib/coordinator-dashboard';
 
     const loginSection = document.getElementById('coord-login-section') as HTMLElement;
@@ -466,6 +1643,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const defaultIcon = document.getElementById('coord-default-icon') as unknown as SVGElement;
     const brandIconWrap = document.getElementById('coord-brand-icon-wrap') as HTMLDivElement;
     const globalStatus = document.getElementById('coord-global-status') as HTMLDivElement;
+    const sortStatusEl = document.getElementById('coord-sort-status') as HTMLDivElement;
+
+    const toggleFiltersBtn = document.getElementById('coord-toggle-filters-btn') as HTMLButtonElement;
+    const filterToggleLabel = document.getElementById('coord-filter-toggle-label') as HTMLSpanElement;
+    const filterPanel = document.getElementById('coord-filter-panel') as HTMLDivElement;
 
     const fltSy = document.getElementById('flt-sy') as HTMLSelectElement;
     const fltTerm = document.getElementById('flt-term') as HTMLSelectElement;
@@ -482,6 +1664,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const resetFiltersBtn = document.getElementById('coord-reset-filters-btn') as HTMLButtonElement;
     const refreshBtn = document.getElementById('coord-refresh-btn') as HTMLButtonElement;
     const exportCsvBtn = document.getElementById('coord-export-csv-btn') as HTMLButtonElement;
+    const exportXlsxBtn = document.getElementById('coord-export-xlsx-btn') as HTMLButtonElement;
 
     const ckpiCount = document.getElementById('ckpi-count') as HTMLElement;
     const ckpiCountSub = document.getElementById('ckpi-count-sub') as HTMLElement;
@@ -496,13 +1679,49 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const ckpiFailed = document.getElementById('ckpi-failed') as HTMLElement;
     const ckpiFailedSub = document.getElementById('ckpi-failed-sub') as HTMLElement;
 
+    const layoutTableBtn = document.getElementById('layout-table-btn') as HTMLButtonElement;
+    const layoutCardsBtn = document.getElementById('layout-cards-btn') as HTMLButtonElement;
+    const layoutConsolBtn = document.getElementById('layout-consolidator-btn') as HTMLButtonElement;
+    const reportToolbar = document.getElementById('coord-report-toolbar') as HTMLDivElement;
+    const presetGroup = document.getElementById('coord-preset-group') as HTMLDivElement;
+    const mfWrap = document.getElementById('coord-mf-wrap') as HTMLLabelElement;
+    const mfCheckbox = document.getElementById('coord-mf-checkbox') as HTMLInputElement;
+    const mobileSortBar = document.getElementById('coord-mobile-sort-bar') as HTMLDivElement;
+    const mobileSortSelect = document.getElementById('mobile-sort-select') as HTMLSelectElement;
+    const mobileSortDirBtn = document.getElementById('mobile-sort-dir-btn') as HTMLButtonElement;
+
+    const tableRegion = document.getElementById('coord-table-region') as HTMLDivElement;
+    const cardsRegion = document.getElementById('coord-cards-region') as HTMLDivElement;
+    const consolRegion = document.getElementById('coord-consolidator-region') as HTMLDivElement;
+    const consolSubjectTabs = document.getElementById('consol-subject-tabs') as HTMLDivElement;
+    const consolSheetsList = document.getElementById('consol-sheets-list') as HTMLDivElement;
+    const consolPrintBtn = document.getElementById('consol-print-btn') as HTMLButtonElement;
+    const consolExportXlsxBtn = document.getElementById('consol-export-xlsx-btn') as HTMLButtonElement;
+    const groupRow = document.getElementById('coord-group-row') as HTMLTableRowElement;
     const colHeadersRow = document.getElementById('coord-col-headers') as HTMLTableRowElement;
     const tbody = document.getElementById('coord-detail-tbody') as HTMLTableSectionElement;
+    const tfoot = document.getElementById('coord-detail-tfoot') as HTMLTableSectionElement;
     const tableMeta = document.getElementById('coord-table-meta') as HTMLParagraphElement;
 
+    const detailDialog = document.getElementById('coord-detail-dialog') as HTMLDialogElement;
+    const detailDialogTitle = document.getElementById('detail-dialog-title') as HTMLHeadingElement;
+    const detailDialogSub = document.getElementById('detail-dialog-sub') as HTMLParagraphElement;
+    const detailDialogBody = document.getElementById('detail-dialog-body') as HTMLDivElement;
+
     let coordToken: string | null = null;
+    let schoolDisplayName = 'Biliran National Agricultural High School';
     let allRows: EnrichedSubmission[] = [];
+    let allNotes: EcrSubjectNote[] = [];
+    const draftNotesMap = new Map<string, string>();
     let currentFilteredSorted: EnrichedSubmission[] = [];
+    let activeConsolSubjectKey = '__ALL__';
+
+    const mobileMq = window.matchMedia('(max-width: 767px)');
+    let activePreset: TableViewPreset = 'overview';
+    let showMfBreakdown = false;
+    let userPickedLayout = false;
+    let layoutMode: 'table' | 'cards' | 'consolidator' = mobileMq.matches ? 'cards' : 'table';
+    let mobileFiltersOpen = false;
 
     const filters: CoordinatorFilterState = {
       schoolYear: '',
@@ -518,6 +1737,50 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     let sortState: SortState = { key: 'updated_at', dir: 'desc' };
 
+    // Initialize mobile filter panel collapsed state & sort dropdown options
+    filterPanel.dataset.mobileCollapsed = 'true';
+    for (const opt of MOBILE_SORT_OPTIONS) {
+      const o = document.createElement('option');
+      o.value = opt.key;
+      o.textContent = `Sort: ${opt.label}`;
+      mobileSortSelect.appendChild(o);
+    }
+    mobileSortSelect.value = sortState.key;
+
+    // Fallback light-dismiss for browsers without native <dialog closedby="any"> (Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const isOutside = (e: PointerEvent, dlg: HTMLDialogElement): boolean => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      detailDialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutside(e, detailDialog);
+      });
+      detailDialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e, detailDialog)) {
+          detailDialog.close();
+        }
+      });
+    }
+
+    detailDialog.addEventListener('close', () => {
+      detailDialog.returnValue = '';
+    });
+
+    mobileMq.addEventListener('change', (ev) => {
+      if (!userPickedLayout) {
+        layoutMode = ev.matches ? 'cards' : 'table';
+        renderView();
+      }
+    });
+
+    toggleFiltersBtn.addEventListener('click', () => {
+      mobileFiltersOpen = !mobileFiltersOpen;
+      filterPanel.dataset.mobileCollapsed = mobileFiltersOpen ? 'false' : 'true';
+      toggleFiltersBtn.setAttribute('aria-expanded', mobileFiltersOpen ? 'true' : 'false');
+    });
+
     togglePwBtn.addEventListener('click', () => {
       const shown = togglePwBtn.getAttribute('aria-pressed') === 'true';
       togglePwBtn.setAttribute('aria-pressed', shown ? 'false' : 'true');
@@ -525,10 +1788,81 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       loginPassword.type = shown ? 'password' : 'text';
     });
 
+    layoutTableBtn.addEventListener('click', () => {
+      userPickedLayout = true;
+      layoutMode = 'table';
+      renderView();
+    });
+
+    layoutCardsBtn.addEventListener('click', () => {
+      userPickedLayout = true;
+      layoutMode = 'cards';
+      renderView();
+    });
+
+    layoutConsolBtn.addEventListener('click', () => {
+      userPickedLayout = true;
+      layoutMode = 'consolidator';
+      renderView();
+    });
+
+    consolPrintBtn.addEventListener('click', () => {
+      window.print();
+    });
+
+    presetGroup.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-preset]');
+      if (!btn) return;
+      const next = btn.dataset.preset as TableViewPreset;
+      if (next === activePreset) return;
+      activePreset = next;
+      renderView();
+    });
+
+    mfCheckbox.addEventListener('change', () => {
+      showMfBreakdown = mfCheckbox.checked;
+      renderView();
+    });
+
+    mobileSortSelect.addEventListener('change', () => {
+      sortState = { key: mobileSortSelect.value as SortKey, dir: sortState.dir };
+      announceSort(mobileSortSelect.selectedOptions[0]?.textContent || sortState.key);
+      renderView();
+    });
+
+    mobileSortDirBtn.addEventListener('click', () => {
+      sortState = { key: sortState.key, dir: sortState.dir === 'asc' ? 'desc' : 'asc' };
+      announceSort(mobileSortSelect.selectedOptions[0]?.textContent || sortState.key);
+      renderView();
+    });
+
+    function announceSort(label: string): void {
+      sortStatusEl.textContent = `Sorted by ${label}, ${sortState.dir === 'asc' ? 'ascending' : 'descending'}`;
+    }
+
     function showStatus(msg: string, kind: 'success' | 'error'): void {
       globalStatus.textContent = msg;
       globalStatus.className = `status-msg ${kind === 'success' ? 'status-success' : 'status-error'}`;
       globalStatus.hidden = false;
+    }
+
+    function pillClassForRate(val: number | null | undefined, kind: 'mps' | 'passRate'): string {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return 'pill-neutral';
+      if (kind === 'mps') {
+        if (val >= 0.8) return 'pill-good';
+        if (val >= 0.7) return 'pill-warn';
+        return 'pill-low';
+      }
+      if (val >= 0.9) return 'pill-good';
+      if (val >= 0.75) return 'pill-warn';
+      return 'pill-low';
+    }
+
+    function createPillSpan(text: string, val: number | null | undefined, kind: 'mps' | 'passRate'): HTMLSpanElement {
+      const span = document.createElement('span');
+      span.className = `metric-pill ${pillClassForRate(val, kind)}`;
+      span.textContent = text;
+      return span;
     }
 
     function setSelectOptions(sel: HTMLSelectElement, allLabel: string, options: string[], currentVal: string): string {
@@ -549,7 +1883,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     }
 
     function syncCascadingFilters(): void {
-      // Show/hide Track & Subject Type based on JHS vs SHS
       const isJhs = filters.level === 'JHS';
       fltTrackWrap.hidden = isJhs;
       fltTypeWrap.hidden = isJhs;
@@ -558,7 +1891,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         filters.subjectType = '';
       }
 
-      // 1) School Year options from all rows
       filters.schoolYear = setSelectOptions(
         fltSy,
         'All School Years',
@@ -566,7 +1898,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         filters.schoolYear
       );
 
-      // Base slice by SY + Term + Level
       const baseSlice = allRows.filter((r) => {
         if (filters.schoolYear && r.school_year !== filters.schoolYear) return false;
         if (filters.term && r.term !== filters.term) return false;
@@ -574,7 +1905,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return true;
       });
 
-      // 2) Track (SHS / All)
       let afterTrack = baseSlice;
       if (!isJhs) {
         filters.track = setSelectOptions(
@@ -587,7 +1917,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           afterTrack = baseSlice.filter((r) => r.track === filters.track);
         }
 
-        // 3) Subject Type (SHS / All)
         filters.subjectType = setSelectOptions(
           fltType,
           'All Subject Types',
@@ -599,7 +1928,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         }
       }
 
-      // 4) Subject
       filters.subject = setSelectOptions(
         fltSubject,
         'All Subjects',
@@ -610,7 +1938,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         ? afterTrack.filter((r) => r.subject === filters.subject)
         : afterTrack;
 
-      // 5) Grade Level
       filters.gradeLabel = setSelectOptions(
         fltGrade,
         'All Grade Levels',
@@ -621,90 +1948,281 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         ? afterSubject.filter((r) => r.gradeLabel === filters.gradeLabel)
         : afterSubject;
 
-      // 6) Section
       filters.sectionName = setSelectOptions(
         fltSection,
         'All Sections',
         uniqueSorted(afterGrade.map((r) => r.sectionName)),
         filters.sectionName
       );
+
+      const activeCount = countActiveFilters(filters);
+      filterToggleLabel.textContent = activeCount > 0 ? `Filters (${activeCount})` : 'Filters';
     }
 
-    function renderColumnHeaders(): void {
-      colHeadersRow.replaceChildren();
-      for (const col of COORDINATOR_TABLE_COLUMNS) {
+    function openSectionDetailModal(row: EnrichedSubmission): void {
+      detailDialogTitle.textContent = `${row.grade_section} — ${row.subject}`;
+      detailDialogSub.textContent = `${row.school_year} · ${row.term} · ${row.level}${row.teacher ? ` · ${row.teacher}` : ''}`;
+
+      detailDialogBody.replaceChildren();
+
+      // 1. Metadata summary
+      const metaGrid = document.createElement('div');
+      metaGrid.className = 'detail-meta-grid';
+      const metaEntries: [string, string][] = [
+        ['School Year / Term', `${row.school_year} (${row.term})`],
+        ['Grade & Section', `${row.grade_section} (${row.level})`],
+        ['Subject', row.subject || '—'],
+        ['Teacher', row.teacher || '—'],
+        ['Dept. Head', row.dept_head || '—'],
+        ['Updated', row.updated_at ? new Date(row.updated_at).toLocaleString() : '—'],
+      ];
+      if (row.level === 'SHS') {
+        metaEntries.splice(3, 0, ['Track', row.track || '—'], ['Subject Type', row.subject_type || '—']);
+      }
+      for (const [k, v] of metaEntries) {
+        const item = document.createElement('div');
+        item.className = 'detail-meta-item';
+        const sp = document.createElement('span');
+        sp.textContent = k;
+        const st = document.createElement('strong');
+        st.textContent = v;
+        item.append(sp, st);
+        metaGrid.appendChild(item);
+      }
+      detailDialogBody.appendChild(metaGrid);
+
+      // 2. Term Exam Statistics strip
+      const statStrip = document.createElement('div');
+      statStrip.className = 'detail-stat-strip';
+      const statsData: [string, string][] = [
+        ['Exam HPS', fmtNum(row.exam_hps, 0)],
+        ['Mean Score', fmtNum(row.exam_mean, 2)],
+        ['Exam MPS', fmtPct(row.exam_mps)],
+        ['Std. Dev.', fmtNum(row.exam_stdev, 2)],
+      ];
+      for (const [lbl, val] of statsData) {
+        const box = document.createElement('div');
+        box.className = 'detail-stat-box';
+        const s = document.createElement('span');
+        s.textContent = lbl;
+        const b = document.createElement('strong');
+        b.textContent = val;
+        box.append(s, b);
+        statStrip.appendChild(box);
+      }
+      detailDialogBody.appendChild(statStrip);
+
+      // 3. Term Exam Proficiency Breakdown Table (matches Excel DATA sheet)
+      const examSec = document.createElement('div');
+      const examTitle = document.createElement('h2');
+      examTitle.className = 'detail-subtable-title';
+      examTitle.textContent = 'Term Exam Proficiency Breakdown';
+      const examWrap = document.createElement('div');
+      examWrap.className = 'detail-subtable-wrap';
+      const examTable = document.createElement('table');
+      examTable.className = 'detail-subtable';
+
+      const examHead = document.createElement('thead');
+      const ehTr = document.createElement('tr');
+      for (const h of ['Proficiency Level', 'Range', 'Male', 'Female', 'Total', '%']) {
         const th = document.createElement('th');
         th.scope = 'col';
-        const isActive = sortState.key === col.key;
-        th.setAttribute('aria-sort', isActive ? (sortState.dir === 'asc' ? 'ascending' : 'descending') : 'none');
-
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'coord-sort-btn';
-        btn.dataset.sortKey = col.key;
-
-        const lbl = document.createElement('span');
-        lbl.textContent = col.label;
-        const ind = document.createElement('span');
-        ind.className = 'sort-ind';
-        ind.setAttribute('aria-hidden', 'true');
-        ind.textContent = isActive ? (sortState.dir === 'asc' ? '▲' : '▼') : '↕';
-
-        btn.append(lbl, ind);
-        btn.addEventListener('click', () => {
-          if (sortState.key === col.key) {
-            sortState = { key: col.key, dir: sortState.dir === 'asc' ? 'desc' : 'asc' };
-          } else {
-            sortState = { key: col.key, dir: 'asc' };
-          }
-          renderView();
-        });
-
-        th.appendChild(btn);
-        colHeadersRow.appendChild(th);
+        th.textContent = h;
+        ehTr.appendChild(th);
       }
+      examHead.appendChild(ehTr);
+
+      const examBody = document.createElement('tbody');
+      const examTiers = [
+        ['Advancing', '90%–100%', row.exam_adv_m, row.exam_adv_f, row.exam_adv_tot],
+        ['Benchmarking', '80%–89%', row.exam_bench_m, row.exam_bench_f, row.exam_bench_tot],
+        ['Connecting', '75%–79%', row.exam_conn_m, row.exam_conn_f, row.exam_conn_tot],
+        ['Developing', '65%–74%', row.exam_dev_m, row.exam_dev_f, row.exam_dev_tot],
+        ['Emerging', '0%–64%', row.exam_emg_m, row.exam_emg_f, row.exam_emg_tot],
+      ] as const;
+      for (const [name, rng, m, f, tot] of examTiers) {
+        const tr = document.createElement('tr');
+        const pct = row.exam_tot_all > 0 ? fmtPct(tot / row.exam_tot_all) : '—';
+        for (const v of [name, rng, String(m), String(f), String(tot), pct]) {
+          const td = document.createElement('td');
+          td.textContent = v;
+          tr.appendChild(td);
+        }
+        examBody.appendChild(tr);
+      }
+
+      const examFoot = document.createElement('tfoot');
+      const efTr = document.createElement('tr');
+      for (const v of [
+        'TOTAL EXAM TAKERS',
+        '',
+        String(row.exam_tot_m),
+        String(row.exam_tot_f),
+        String(row.exam_tot_all),
+        row.exam_tot_all > 0 ? '100.0%' : '—',
+      ]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        efTr.appendChild(td);
+      }
+      examFoot.appendChild(efTr);
+      examTable.append(examHead, examBody, examFoot);
+      examWrap.appendChild(examTable);
+      examSec.append(examTitle, examWrap);
+      detailDialogBody.appendChild(examSec);
+
+      // 4. Final Grade Descriptors Table (matches Excel DATA sheet)
+      const gradeSec = document.createElement('div');
+      const gradeTitle = document.createElement('h2');
+      gradeTitle.className = 'detail-subtable-title';
+      gradeTitle.textContent = `Final Grade Descriptors (${row.passed_total} Passed · ${row.failed_total} Failed · ${fmtPct(row.passRate)} Pass Rate)`;
+      const gradeWrap = document.createElement('div');
+      gradeWrap.className = 'detail-subtable-wrap';
+      const gradeTable = document.createElement('table');
+      gradeTable.className = 'detail-subtable';
+
+      const gradeHead = document.createElement('thead');
+      const ghTr = document.createElement('tr');
+      for (const h of ['Descriptor', 'Grade Range', 'Male', 'Female', 'Total', '%', 'Remarks']) {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = h;
+        ghTr.appendChild(th);
+      }
+      gradeHead.appendChild(ghTr);
+
+      const gradeBody = document.createElement('tbody');
+      const gradeTiers = [
+        ['Advancing', '90–100', row.grade_adv_m, row.grade_adv_f, row.grade_adv_tot, 'PASSED'],
+        ['Benchmarking', '80–89', row.grade_bench_m, row.grade_bench_f, row.grade_bench_tot, 'PASSED'],
+        ['Connecting', '75–79', row.grade_conn_m, row.grade_conn_f, row.grade_conn_tot, 'PASSED'],
+        ['Developing', '65–74', row.grade_dev_m, row.grade_dev_f, row.grade_dev_tot, 'FAILED'],
+        ['Emerging', '0–64', row.grade_emg_m, row.grade_emg_f, row.grade_emg_tot, 'FAILED'],
+      ] as const;
+      for (const [name, rng, m, f, tot, remark] of gradeTiers) {
+        const tr = document.createElement('tr');
+        const pct = row.grade_tot_all > 0 ? fmtPct(tot / row.grade_tot_all) : '—';
+        for (const v of [name, rng, String(m), String(f), String(tot), pct]) {
+          const td = document.createElement('td');
+          td.textContent = v;
+          tr.appendChild(td);
+        }
+        const remTd = document.createElement('td');
+        remTd.textContent = remark;
+        remTd.className = remark === 'PASSED' ? 'remark-pass' : 'remark-fail';
+        tr.appendChild(remTd);
+        gradeBody.appendChild(tr);
+      }
+
+      const gradeFoot = document.createElement('tfoot');
+      const gfTr = document.createElement('tr');
+      for (const v of [
+        'TOTAL GRADED',
+        '',
+        String(row.grade_tot_m),
+        String(row.grade_tot_f),
+        String(row.grade_tot_all),
+        row.grade_tot_all > 0 ? '100.0%' : '—',
+        fmtPct(row.passRate),
+      ]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        gfTr.appendChild(td);
+      }
+      gradeFoot.appendChild(gfTr);
+      gradeTable.append(gradeHead, gradeBody, gradeFoot);
+      gradeWrap.appendChild(gradeTable);
+      gradeSec.append(gradeTitle, gradeWrap);
+      detailDialogBody.appendChild(gradeSec);
+
+      detailDialog.showModal();
     }
 
-    function renderView(): void {
-      syncCascadingFilters();
-      const filtered = filterSubmissions(allRows, filters);
-      const sorted = sortSubmissions(filtered, sortState);
-      currentFilteredSorted = sorted;
+    function createSortableTh(key: SortKey, label: string, isSticky = false): HTMLTableCellElement {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      if (isSticky) th.classList.add('sticky-col');
 
-      // Update KPIs dynamically
-      const k = computeCoordinatorKpis(sorted);
-      ckpiCount.textContent = String(k.submissionsCount);
-      ckpiCountSub.textContent = `${k.uniqueSections} section(s) · ${k.uniqueTeachers} teacher(s)`;
+      const isActive = sortState.key === key;
+      if (isActive) {
+        th.setAttribute('aria-sort', sortState.dir === 'asc' ? 'ascending' : 'descending');
+      }
 
-      ckpiLearners.textContent = String(k.examTotAll);
-      ckpiLearnersSub.textContent = `${k.examTotM} Male / ${k.examTotF} Female`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'coord-sort-btn';
+      btn.setAttribute('aria-description', 'Sortable');
 
-      ckpiMps.textContent = k.avgMps !== null ? `${(k.avgMps * 100).toFixed(1)}%` : '—';
-      ckpiMpsSub.textContent = k.avgMean !== null ? `Avg Mean Score: ${k.avgMean.toFixed(2)}` : 'No exam scores yet';
+      const lbl = document.createElement('span');
+      lbl.textContent = label;
+      const ind = document.createElement('span');
+      ind.className = 'sort-ind';
+      ind.setAttribute('aria-hidden', 'true');
 
-      ckpiPassRate.textContent = k.passRate !== null ? `${(k.passRate * 100).toFixed(1)}%` : '—';
-      ckpiPassRateSub.textContent = `${k.passedTotal} Passed / ${k.failedTotal} Failed`;
+      btn.append(lbl, ind);
+      btn.addEventListener('click', () => {
+        if (sortState.key === key) {
+          sortState = { key, dir: sortState.dir === 'asc' ? 'desc' : 'asc' };
+        } else {
+          sortState = { key, dir: 'asc' };
+        }
+        announceSort(label);
+        renderView();
+      });
 
-      ckpiAdvBench.textContent = k.advBenchExamPct !== null ? `${(k.advBenchExamPct * 100).toFixed(1)}%` : '—';
-      ckpiAdvBenchSub.textContent = `${k.advBenchExamTot} learner(s) at ≥ 80%`;
+      th.appendChild(btn);
+      return th;
+    }
 
-      ckpiFailed.textContent = String(k.failedTotal);
-      ckpiFailedSub.textContent =
-        k.failedTotal === 0 ? 'No failing grades in filter' : 'Developing + Emerging (< 75)';
+    function renderTable(sorted: EnrichedSubmission[], kpis: ReturnType<typeof computeCoordinatorKpis>): void {
+      const isJhsFilter = filters.level === 'JHS';
+      const cols = getVisibleColumns(activePreset, showMfBreakdown, isJhsFilter);
+      const usePctInTot = (activePreset === 'exam' || activePreset === 'grades') && !showMfBreakdown;
 
-      // Update sortable column headers
-      renderColumnHeaders();
+      // Group header row
+      groupRow.replaceChildren();
+      const stickyGroupTh = document.createElement('th');
+      stickyGroupTh.scope = 'colgroup';
+      stickyGroupTh.className = 'sticky-col';
+      stickyGroupTh.textContent = 'Section & Subject';
+      groupRow.appendChild(stickyGroupTh);
 
-      // Render detailed rows (1 row per section)
+      for (const span of buildGroupSpans(cols)) {
+        const gth = document.createElement('th');
+        gth.scope = 'colgroup';
+        gth.colSpan = span.colSpan;
+        gth.className = `grp-${span.group}`;
+        gth.textContent = span.label;
+        groupRow.appendChild(gth);
+      }
+
+      const actGroupTh = document.createElement('th');
+      actGroupTh.className = 'grp-meta';
+      actGroupTh.textContent = 'Report';
+      groupRow.appendChild(actGroupTh);
+
+      // Column headers row
+      colHeadersRow.replaceChildren();
+      colHeadersRow.appendChild(createSortableTh('sectionName', 'Section / Subject', true));
+      for (const col of cols) {
+        colHeadersRow.appendChild(createSortableTh(col.key, col.label, false));
+      }
+      const actColTh = document.createElement('th');
+      actColTh.scope = 'col';
+      actColTh.className = 'col-action-hdr';
+      actColTh.textContent = 'Full DATA';
+      colHeadersRow.appendChild(actColTh);
+
+      // Body rows
       tbody.replaceChildren();
-      tableMeta.textContent = `Showing ${sorted.length} of ${allRows.length} submitted section report(s) · Click any column header to sort.`;
+      tfoot.replaceChildren();
 
       if (sorted.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = COORDINATOR_TABLE_COLUMNS.length;
+        td.colSpan = cols.length + 2;
         td.style.textAlign = 'center';
-        td.style.padding = '1.5rem';
+        td.style.padding = '1.75rem';
         td.style.color = '#64748b';
         td.textContent = 'No submissions match the selected filters.';
         tr.appendChild(td);
@@ -714,26 +2232,805 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       for (const row of sorted) {
         const tr = document.createElement('tr');
-        for (const col of COORDINATOR_TABLE_COLUMNS) {
+        tr.className = 'coord-data-row';
+        tr.addEventListener('click', (e) => {
+          if ((e.target as HTMLElement).closest('button')) return;
+          openSectionDetailModal(row);
+        });
+
+        // Frozen left <th scope="row">
+        const thRow = document.createElement('th');
+        thRow.scope = 'row';
+        thRow.className = 'sticky-col';
+        const pri = document.createElement('div');
+        pri.className = 'sec-cell-primary';
+        const secSpan = document.createElement('span');
+        secSpan.textContent = row.grade_section || row.sectionName;
+        const chip = document.createElement('span');
+        chip.className = `lvl-chip ${row.level === 'JHS' ? 'lvl-chip-jhs' : 'lvl-chip-shs'}`;
+        chip.textContent = row.level;
+        pri.append(secSpan, chip);
+
+        const sub = document.createElement('div');
+        sub.className = 'sec-cell-subject';
+        sub.textContent = row.subject;
+        sub.title = row.subject;
+        thRow.append(pri, sub);
+        tr.appendChild(thRow);
+
+        for (const col of cols) {
           const td = document.createElement('td');
-          td.textContent = col.format(row);
           if (col.align === 'right') td.classList.add('coord-cell-num');
           if (col.align === 'center') td.classList.add('coord-cell-center');
-          if (col.key === 'exam_mps') td.classList.add('coord-mps-strong');
-          if (col.key === 'passRate' && row.passRate !== null) {
-            if (row.passRate >= 0.9) td.classList.add('coord-pass-good');
-            else if (row.passRate >= 0.75) td.classList.add('coord-pass-warn');
-            else td.classList.add('coord-pass-low');
+          if (col.isTotal && activePreset !== 'overview') td.classList.add('coord-cell-tot');
+
+          const textVal = usePctInTot && col.formatWithPct ? col.formatWithPct(row) : col.format(row);
+          if (col.isPill === 'mps') {
+            td.appendChild(createPillSpan(textVal, row.exam_mps, 'mps'));
+          } else if (col.isPill === 'passRate') {
+            td.appendChild(createPillSpan(textVal, row.passRate, 'passRate'));
+          } else {
+            td.textContent = textVal;
           }
           tr.appendChild(td);
         }
+
+        const actTd = document.createElement('td');
+        actTd.className = 'coord-cell-center';
+        const viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.className = 'row-view-btn';
+        viewBtn.textContent = 'View';
+        viewBtn.setAttribute('aria-label', `Inspect full report for ${row.grade_section} ${row.subject}`);
+        viewBtn.addEventListener('click', () => openSectionDetailModal(row));
+        actTd.appendChild(viewBtn);
+        tr.appendChild(actTd);
+
         tbody.appendChild(tr);
+      }
+
+      // Sticky Totals / Averages Footer Row
+      const ftr = document.createElement('tr');
+      const fth = document.createElement('th');
+      fth.scope = 'row';
+      fth.className = 'sticky-col';
+      fth.textContent = `TOTAL / AVG (${sorted.length} ${sorted.length === 1 ? 'section' : 'sections'})`;
+      ftr.appendChild(fth);
+
+      for (const col of cols) {
+        const td = document.createElement('td');
+        if (col.align === 'right') td.classList.add('coord-cell-num');
+        if (col.align === 'center') td.classList.add('coord-cell-center');
+        const footVal = col.formatFooter ? col.formatFooter(kpis) : '';
+        if (col.isPill === 'mps' && footVal) {
+          td.appendChild(createPillSpan(footVal, kpis.avgMps, 'mps'));
+        } else if (col.isPill === 'passRate' && footVal) {
+          td.appendChild(createPillSpan(footVal, kpis.passRate, 'passRate'));
+        } else {
+          td.textContent = footVal;
+        }
+        ftr.appendChild(td);
+      }
+
+      const fAct = document.createElement('td');
+      ftr.appendChild(fAct);
+      tfoot.appendChild(ftr);
+    }
+
+    function renderCards(sorted: EnrichedSubmission[]): void {
+      cardsRegion.replaceChildren();
+      if (sorted.length === 0) {
+        const empty = document.createElement('p');
+        empty.style.textAlign = 'center';
+        empty.style.padding = '1.5rem';
+        empty.style.color = '#64748b';
+        empty.textContent = 'No submissions match the selected filters.';
+        cardsRegion.appendChild(empty);
+        return;
+      }
+
+      for (const row of sorted) {
+        const card = document.createElement('article');
+        card.className = 'sec-card';
+
+        const head = document.createElement('div');
+        head.className = 'sec-card-head';
+
+        const titleWrap = document.createElement('div');
+        const h3 = document.createElement('h3');
+        h3.className = 'sec-card-title';
+        h3.textContent = row.grade_section || row.sectionName;
+        const subj = document.createElement('p');
+        subj.className = 'sec-card-subject';
+        subj.textContent = row.subject;
+        const meta = document.createElement('p');
+        meta.className = 'sec-card-meta';
+        meta.textContent = [row.teacher || 'No teacher listed', row.school_year].filter(Boolean).join(' · ');
+        titleWrap.append(h3, subj, meta);
+
+        const badges = document.createElement('div');
+        badges.className = 'sec-card-badges';
+        const tBadge = document.createElement('span');
+        tBadge.className = 'term-badge';
+        tBadge.textContent = row.term;
+        const lChip = document.createElement('span');
+        lChip.className = `lvl-chip ${row.level === 'JHS' ? 'lvl-chip-jhs' : 'lvl-chip-shs'}`;
+        lChip.textContent = row.level;
+        badges.append(tBadge, lChip);
+        head.append(titleWrap, badges);
+
+        // 4-metric highlight strip
+        const stats = document.createElement('div');
+        stats.className = 'sec-card-stats';
+
+        const addStat = (label: string, content: Node | string) => {
+          const item = document.createElement('div');
+          item.className = 'sec-stat-item';
+          const l = document.createElement('span');
+          l.className = 'sec-stat-lbl';
+          l.textContent = label;
+          const v = document.createElement('span');
+          v.className = 'sec-stat-val';
+          if (typeof content === 'string') v.textContent = content;
+          else v.appendChild(content);
+          item.append(l, v);
+          stats.appendChild(item);
+        };
+
+        addStat('Exam MPS', createPillSpan(fmtPct(row.exam_mps), row.exam_mps, 'mps'));
+        addStat('Pass Rate', createPillSpan(fmtPct(row.passRate), row.passRate, 'passRate'));
+        addStat('Takers', `${row.exam_tot_all}`);
+        addStat('Pass / Fail', `${row.passed_total} / ${row.failed_total}`);
+
+        card.append(head, stats);
+
+        // Show compact 5-tier breakdown inside the card for Exam Proficiency or Final Grades presets
+        if (activePreset === 'exam' || activePreset === 'grades') {
+          const tiers = document.createElement('div');
+          tiers.className = 'sec-card-tiers';
+          const items =
+            activePreset === 'exam'
+              ? [
+                  ['Adv', row.exam_adv_tot],
+                  ['Bench', row.exam_bench_tot],
+                  ['Conn', row.exam_conn_tot],
+                  ['Dev', row.exam_dev_tot],
+                  ['Emg', row.exam_emg_tot],
+                ]
+              : [
+                  ['Adv', row.grade_adv_tot],
+                  ['Bench', row.grade_bench_tot],
+                  ['Conn', row.grade_conn_tot],
+                  ['Dev', row.grade_dev_tot],
+                  ['Emg', row.grade_emg_tot],
+                ];
+          for (const [lbl, cnt] of items) {
+            const box = document.createElement('div');
+            box.className = 'tier-chip';
+            const l = document.createElement('span');
+            l.className = 'tier-chip-lbl';
+            l.textContent = String(lbl);
+            const v = document.createElement('span');
+            v.className = 'tier-chip-val';
+            v.textContent = String(cnt);
+            box.append(l, v);
+            tiers.appendChild(box);
+          }
+          card.appendChild(tiers);
+        }
+
+        const foot = document.createElement('div');
+        foot.className = 'sec-card-foot';
+        const upd = document.createElement('span');
+        upd.textContent = `Updated ${fmtShortDate(row.updated_at)}`;
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'btn btn-secondary btn-sm sec-card-open-btn';
+        openBtn.textContent = 'View Full Report';
+        openBtn.addEventListener('click', () => openSectionDetailModal(row));
+        foot.append(upd, openBtn);
+
+        card.appendChild(foot);
+        cardsRegion.appendChild(card);
+      }
+    }
+
+    function getEffectiveConsolidatorGroups(rows: EnrichedSubmission[]): SubjectConsolidationGroup[] {
+      const groups = buildConsolidatorGroups(rows, allNotes);
+      // Merge any unsaved textarea drafts so export immediately reflects typed notes
+      for (const g of groups) {
+        if (draftNotesMap.has(g.key)) {
+          g.note = draftNotesMap.get(g.key)!;
+        }
+      }
+      return groups;
+    }
+
+    function buildConsolidatorTierTable(
+      group: SubjectConsolidationGroup,
+      kind: 'exam' | 'grades'
+    ): HTMLDivElement {
+      const scroll = document.createElement('div');
+      scroll.className = 'consol-tbl-scroll';
+      const tbl = document.createElement('table');
+      tbl.className = 'consol-tbl';
+
+      const thead = document.createElement('thead');
+
+      // Row 1: Tier names
+      const r1 = document.createElement('tr');
+      r1.className = 'consol-hdr-main';
+      const secTh = document.createElement('th');
+      secTh.scope = 'col';
+      secTh.className = 'consol-sec-col';
+      secTh.rowSpan = kind === 'exam' ? 4 : 3;
+      secTh.textContent = 'SECTION';
+      r1.appendChild(secTh);
+
+      for (const name of ['ADVANCING', 'BENCHMARKING', 'CONNECTING', 'DEVELOPING', 'EMERGING']) {
+        const th = document.createElement('th');
+        th.scope = 'colgroup';
+        th.colSpan = 2;
+        th.textContent = name;
+        r1.appendChild(th);
+      }
+
+      const takersTh = document.createElement('th');
+      takersTh.scope = 'colgroup';
+      takersTh.colSpan = 2;
+      takersTh.rowSpan = kind === 'exam' ? 3 : 2;
+      takersTh.textContent = kind === 'exam' ? 'NO. OF TAKERS' : 'NO. OF LEARNERS';
+      r1.appendChild(takersTh);
+
+      const totTh = document.createElement('th');
+      totTh.scope = 'col';
+      totTh.rowSpan = kind === 'exam' ? 4 : 3;
+      totTh.textContent = 'TOTAL';
+      r1.appendChild(totTh);
+      thead.appendChild(r1);
+
+      // Row 2: Percentage / Grade range
+      const r2 = document.createElement('tr');
+      r2.className = 'consol-hdr-sub';
+      const ranges = kind === 'exam'
+        ? ['90–100%', '80–89%', '75–79%', '65–74%', '0–64%']
+        : ['90–100', '80–89', '75–79', '65–74', '0–64'];
+      for (const rg of ranges) {
+        const th = document.createElement('th');
+        th.colSpan = 2;
+        th.textContent = rg;
+        r2.appendChild(th);
+      }
+      thead.appendChild(r2);
+
+      // Row 3 (exam only): Raw score bands
+      if (kind === 'exam') {
+        const r3 = document.createElement('tr');
+        r3.className = 'consol-hdr-sub';
+        for (const band of group.rawBands) {
+          const th = document.createElement('th');
+          th.colSpan = 2;
+          th.textContent = band;
+          r3.appendChild(th);
+        }
+        thead.appendChild(r3);
+      }
+
+      // Final header row: M | F pairs
+      const rMf = document.createElement('tr');
+      rMf.className = 'consol-hdr-sub';
+      for (let i = 0; i < 6; i++) {
+        const thM = document.createElement('th');
+        thM.scope = 'col';
+        thM.textContent = 'M';
+        const thF = document.createElement('th');
+        thF.scope = 'col';
+        thF.textContent = 'F';
+        rMf.append(thM, thF);
+      }
+      thead.appendChild(rMf);
+
+      const tb = document.createElement('tbody');
+      for (const s of group.sections) {
+        const tr = document.createElement('tr');
+        const tdSec = document.createElement('td');
+        tdSec.className = 'consol-sec-col';
+        tdSec.textContent = s.grade_section || s.sectionName;
+        tr.appendChild(tdSec);
+
+        const nums =
+          kind === 'exam'
+            ? [
+                s.exam_adv_m, s.exam_adv_f,
+                s.exam_bench_m, s.exam_bench_f,
+                s.exam_conn_m, s.exam_conn_f,
+                s.exam_dev_m, s.exam_dev_f,
+                s.exam_emg_m, s.exam_emg_f,
+              ]
+            : [
+                s.grade_adv_m, s.grade_adv_f,
+                s.grade_bench_m, s.grade_bench_f,
+                s.grade_conn_m, s.grade_conn_f,
+                s.grade_dev_m, s.grade_dev_f,
+                s.grade_emg_m, s.grade_emg_f,
+              ];
+
+        const mTot = nums[0] + nums[2] + nums[4] + nums[6] + nums[8];
+        const fTot = nums[1] + nums[3] + nums[5] + nums[7] + nums[9];
+
+        for (const v of nums) {
+          const td = document.createElement('td');
+          td.textContent = String(v);
+          tr.appendChild(td);
+        }
+
+        const tdM = document.createElement('td');
+        tdM.className = 'consol-tot-col';
+        tdM.textContent = String(mTot);
+        const tdF = document.createElement('td');
+        tdF.className = 'consol-tot-col';
+        tdF.textContent = String(fTot);
+        const tdAll = document.createElement('td');
+        tdAll.className = 'consol-tot-col';
+        tdAll.textContent = String(mTot + fTot);
+        tr.append(tdM, tdF, tdAll);
+        tb.appendChild(tr);
+      }
+
+      // TOTAL (M / F)
+      const t = group.totals;
+      const totNums =
+        kind === 'exam'
+          ? [
+              t.examAdvM, t.examAdvF,
+              t.examBenchM, t.examBenchF,
+              t.examConnM, t.examConnF,
+              t.examDevM, t.examDevF,
+              t.examEmgM, t.examEmgF,
+            ]
+          : [
+              t.gradeAdvM, t.gradeAdvF,
+              t.gradeBenchM, t.gradeBenchF,
+              t.gradeConnM, t.gradeConnF,
+              t.gradeDevM, t.gradeDevF,
+              t.gradeEmgM, t.gradeEmgF,
+            ];
+      const totM = totNums[0] + totNums[2] + totNums[4] + totNums[6] + totNums[8];
+      const totF = totNums[1] + totNums[3] + totNums[5] + totNums[7] + totNums[9];
+
+      const trTot = document.createElement('tr');
+      trTot.className = 'consol-row-tot';
+      const tdTotLbl = document.createElement('td');
+      tdTotLbl.className = 'consol-sec-col';
+      tdTotLbl.textContent = 'TOTAL';
+      trTot.appendChild(tdTotLbl);
+      for (const v of [...totNums, totM, totF, totM + totF]) {
+        const td = document.createElement('td');
+        td.textContent = String(v);
+        trTot.appendChild(td);
+      }
+      tb.appendChild(trTot);
+
+      // TOTAL MALE & FEMALE (Yellow highlight)
+      const trYellow = document.createElement('tr');
+      trYellow.className = 'consol-row-yellow';
+      const tdYLbl = document.createElement('td');
+      tdYLbl.className = 'consol-sec-col';
+      tdYLbl.textContent = 'TOTAL MALE & FEMALE';
+      trYellow.appendChild(tdYLbl);
+      for (let i = 0; i < 10; i += 2) {
+        const td = document.createElement('td');
+        td.colSpan = 2;
+        td.textContent = String(totNums[i] + totNums[i + 1]);
+        trYellow.appendChild(td);
+      }
+      const tdSp = document.createElement('td');
+      tdSp.colSpan = 2;
+      tdSp.textContent = '';
+      const tdGrand = document.createElement('td');
+      tdGrand.textContent = String(totM + totF);
+      trYellow.append(tdSp, tdGrand);
+      tb.appendChild(trYellow);
+
+      tbl.append(thead, tb);
+      scroll.appendChild(tbl);
+      return scroll;
+    }
+
+    function renderConsolidator(sorted: EnrichedSubmission[]): void {
+      const groups = getEffectiveConsolidatorGroups(sorted);
+
+      if (activeConsolSubjectKey !== '__ALL__' && !groups.some((g) => g.key === activeConsolSubjectKey)) {
+        activeConsolSubjectKey = '__ALL__';
+      }
+
+      // Subject tab pills
+      consolSubjectTabs.replaceChildren();
+      const multiTerm = new Set(groups.map((g) => `${g.schoolYear}|${g.term}`)).size > 1;
+
+      const allPill = document.createElement('button');
+      allPill.type = 'button';
+      allPill.className = 'preset-pill';
+      allPill.setAttribute('aria-pressed', activeConsolSubjectKey === '__ALL__' ? 'true' : 'false');
+      allPill.textContent = `All Subjects (${groups.length})`;
+      allPill.addEventListener('click', () => {
+        activeConsolSubjectKey = '__ALL__';
+        renderConsolidator(sorted);
+      });
+      consolSubjectTabs.appendChild(allPill);
+
+      for (const g of groups) {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'preset-pill';
+        pill.setAttribute('aria-pressed', activeConsolSubjectKey === g.key ? 'true' : 'false');
+        pill.textContent = multiTerm ? `${g.subject} (${g.term.replace('TERM', 'T')})` : g.subject;
+        pill.addEventListener('click', () => {
+          activeConsolSubjectKey = g.key;
+          renderConsolidator(sorted);
+        });
+        consolSubjectTabs.appendChild(pill);
+      }
+
+      consolSheetsList.replaceChildren();
+      if (groups.length === 0) {
+        const empty = document.createElement('p');
+        empty.style.textAlign = 'center';
+        empty.style.padding = '1.75rem';
+        empty.style.color = '#64748b';
+        empty.textContent = 'No submissions match the selected filters.';
+        consolSheetsList.appendChild(empty);
+        return;
+      }
+
+      const visibleGroups =
+        activeConsolSubjectKey === '__ALL__'
+          ? groups
+          : groups.filter((g) => g.key === activeConsolSubjectKey);
+
+      for (const g of visibleGroups) {
+        const card = document.createElement('article');
+        card.className = 'consol-sheet-card';
+
+        // Header banner
+        const head = document.createElement('div');
+        head.className = 'consol-sheet-head';
+        const headLeft = document.createElement('div');
+        const h3 = document.createElement('h3');
+        h3.className = 'consol-sheet-title';
+        h3.textContent = g.subject.toUpperCase();
+        const meta = document.createElement('div');
+        meta.className = 'consol-sheet-meta';
+        meta.textContent = `${g.schoolYear} · ${g.term} · ${g.sections.length} section(s) · ${g.totals.takersAll} exam takers`;
+        headLeft.append(h3, meta);
+
+        const avgPill = createPillSpan(
+          `Avg MPS: ${fmtPct(g.totals.avgMps)}`,
+          g.totals.avgMps,
+          'mps'
+        );
+        head.append(headLeft, avgPill);
+
+        const body = document.createElement('div');
+        body.className = 'consol-sheet-body';
+
+        // Block I: No. of Learners who took the Periodical Test
+        const b1 = document.createElement('div');
+        const b1Title = document.createElement('h4');
+        b1Title.className = 'consol-block-title';
+        b1Title.textContent = 'I. No. of Learners who took the Periodical Test';
+        const b1Scroll = document.createElement('div');
+        b1Scroll.className = 'consol-tbl-scroll';
+        const b1Tbl = document.createElement('table');
+        b1Tbl.className = 'consol-tbl';
+
+        const b1Thead = document.createElement('thead');
+        const b1R1 = document.createElement('tr');
+        b1R1.className = 'consol-hdr-main';
+        const b1R2 = document.createElement('tr');
+        b1R2.className = 'consol-hdr-sub';
+
+        for (const s of g.sections) {
+          const th = document.createElement('th');
+          th.colSpan = 2;
+          th.textContent = s.grade_section || s.sectionName;
+          b1R1.appendChild(th);
+          const thM = document.createElement('th');
+          thM.textContent = 'MALE';
+          const thF = document.createElement('th');
+          thF.textContent = 'FEMALE';
+          b1R2.append(thM, thF);
+        }
+        const thTot = document.createElement('th');
+        thTot.colSpan = 2;
+        thTot.textContent = 'TOTAL';
+        b1R1.appendChild(thTot);
+        const thTM = document.createElement('th');
+        thTM.textContent = 'MALE';
+        const thTF = document.createElement('th');
+        thTF.textContent = 'FEMALE';
+        b1R2.append(thTM, thTF);
+        b1Thead.append(b1R1, b1R2);
+
+        const b1Tbody = document.createElement('tbody');
+        const b1Mf = document.createElement('tr');
+        const b1Sum = document.createElement('tr');
+        b1Sum.className = 'consol-row-yellow';
+        for (const s of g.sections) {
+          const tdM = document.createElement('td');
+          tdM.textContent = String(s.exam_tot_m);
+          const tdF = document.createElement('td');
+          tdF.textContent = String(s.exam_tot_f);
+          b1Mf.append(tdM, tdF);
+
+          const tdS = document.createElement('td');
+          tdS.colSpan = 2;
+          tdS.textContent = String(s.exam_tot_all);
+          b1Sum.appendChild(tdS);
+        }
+        const tdTotM = document.createElement('td');
+        tdTotM.className = 'consol-tot-col';
+        tdTotM.textContent = String(g.totals.takersM);
+        const tdTotF = document.createElement('td');
+        tdTotF.className = 'consol-tot-col';
+        tdTotF.textContent = String(g.totals.takersF);
+        b1Mf.append(tdTotM, tdTotF);
+
+        const tdTotAll = document.createElement('td');
+        tdTotAll.colSpan = 2;
+        tdTotAll.textContent = String(g.totals.takersAll);
+        b1Sum.appendChild(tdTotAll);
+
+        b1Tbody.append(b1Mf, b1Sum);
+        b1Tbl.append(b1Thead, b1Tbody);
+        b1Scroll.appendChild(b1Tbl);
+        b1.append(b1Title, b1Scroll);
+
+        // Block II: Proficiency (Periodical Test)
+        const b2 = document.createElement('div');
+        const b2Title = document.createElement('h4');
+        b2Title.className = 'consol-block-title';
+        b2Title.textContent = `II. PROFICIENCY — Periodical Test (HPS: ${g.hps} items)`;
+        b2.append(b2Title, buildConsolidatorTierTable(g, 'exam'));
+
+        // Block III: MPS Strip
+        const b3 = document.createElement('div');
+        const b3Title = document.createElement('h4');
+        b3Title.className = 'consol-block-title';
+        b3Title.textContent = 'III. MPS (Mean Percentage Score)';
+        const mpsGrid = document.createElement('div');
+        mpsGrid.className = 'consol-mps-grid';
+        for (const s of g.sections) {
+          const item = document.createElement('div');
+          item.className = 'consol-mps-item';
+          const secLbl = document.createElement('span');
+          secLbl.className = 'consol-mps-sec';
+          secLbl.textContent = s.grade_section || s.sectionName;
+          const mpsVal = document.createElement('span');
+          mpsVal.className = 'consol-mps-val';
+          mpsVal.textContent =
+            typeof s.exam_mps === 'number' && Number.isFinite(s.exam_mps)
+              ? `${(s.exam_mps * 100).toFixed(2)}%`
+              : '—';
+          item.append(secLbl, mpsVal);
+          mpsGrid.appendChild(item);
+        }
+        const avgItem = document.createElement('div');
+        avgItem.className = 'consol-mps-item is-avg';
+        const avgLbl = document.createElement('span');
+        avgLbl.className = 'consol-mps-sec';
+        avgLbl.textContent = 'AVERAGE MPS';
+        const avgVal = document.createElement('span');
+        avgVal.className = 'consol-mps-val';
+        avgVal.textContent =
+          g.totals.avgMps !== null ? `${(g.totals.avgMps * 100).toFixed(2)}%` : '—';
+        avgItem.append(avgLbl, avgVal);
+        mpsGrid.appendChild(avgItem);
+        b3.append(b3Title, mpsGrid);
+
+        // Block IV: Based on Final Grades
+        const b4 = document.createElement('div');
+        const b4Title = document.createElement('h4');
+        b4Title.className = 'consol-block-title';
+        b4Title.textContent = 'IV. BASED ON FINAL GRADES';
+        b4.append(b4Title, buildConsolidatorTierTable(g, 'grades'));
+
+        // Block V: Notes / Remarks (persisted in D1 & included in .xlsx export)
+        const b5 = document.createElement('div');
+        b5.className = 'consol-notes-box';
+        const nHead = document.createElement('div');
+        nHead.className = 'consol-notes-head';
+        const nLbl = document.createElement('label');
+        nLbl.className = 'consol-notes-label';
+        const taId = `note-ta-${g.key.replace(/[^a-z0-9]/gi, '_')}`;
+        nLbl.htmlFor = taId;
+        nLbl.textContent = 'V. Notes / Remarks (included in .xlsx export)';
+        const nMeta = document.createElement('span');
+        nMeta.className = 'consol-notes-meta';
+        nMeta.textContent = g.noteUpdatedAt
+          ? `Last saved by ${g.noteUpdatedBy || 'Coordinator'} · ${fmtShortDate(g.noteUpdatedAt)}`
+          : 'Not yet annotated';
+        nHead.append(nLbl, nMeta);
+
+        const ta = document.createElement('textarea');
+        ta.id = taId;
+        ta.className = 'consol-notes-input';
+        ta.placeholder = 'Add remarks for this subject (e.g., transferees, absentees, irregular takers, intervention notes)…';
+        ta.value = g.note;
+        ta.addEventListener('input', () => {
+          draftNotesMap.set(g.key, ta.value);
+          statusSpan.textContent = 'Unsaved changes';
+          statusSpan.className = 'consol-notes-status';
+        });
+
+        const nFoot = document.createElement('div');
+        nFoot.className = 'consol-notes-foot';
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'consol-notes-status';
+        statusSpan.textContent = '';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'btn btn-primary btn-sm consol-notes-save-btn';
+        saveBtn.textContent = 'Save Notes';
+        saveBtn.addEventListener('click', async () => {
+          if (!coordToken) return;
+          saveBtn.disabled = true;
+          statusSpan.textContent = 'Saving…';
+          statusSpan.className = 'consol-notes-status';
+          try {
+            const res = await saveCoordinatorNote(coordToken, {
+              school_year: g.schoolYear,
+              term: g.term,
+              subject: g.subject,
+              notes: ta.value,
+            });
+            const k = makeSubjectNoteKey(g.schoolYear, g.term, g.subject);
+            const idx = allNotes.findIndex(
+              (n) => makeSubjectNoteKey(n.school_year, n.term, n.subject) === k
+            );
+            if (res.note.notes) {
+              if (idx >= 0) allNotes[idx] = res.note;
+              else allNotes.push(res.note);
+            } else if (idx >= 0) {
+              allNotes.splice(idx, 1);
+            }
+            draftNotesMap.delete(g.key);
+            nMeta.textContent = res.note.notes
+              ? `Saved by ${res.note.updated_by || 'Coordinator'} · ${fmtShortDate(res.note.updated_at)}`
+              : 'Cleared';
+            statusSpan.textContent = 'Saved ✓';
+          } catch (err) {
+            statusSpan.textContent = err instanceof Error ? err.message : 'Save failed.';
+            statusSpan.className = 'consol-notes-status is-err';
+          } finally {
+            saveBtn.disabled = false;
+          }
+        });
+
+        nFoot.append(statusSpan, saveBtn);
+        b5.append(nHead, ta, nFoot);
+
+        body.append(b1, b2, b3, b4, b5);
+        card.append(head, body);
+        consolSheetsList.appendChild(card);
+      }
+    }
+
+    async function handleExportConsolidatorXlsx(): Promise<void> {
+      const groups = getEffectiveConsolidatorGroups(currentFilteredSorted);
+      if (groups.length === 0) {
+        showStatus('No matching sections to export to the Consolidator workbook.', 'error');
+        return;
+      }
+      exportXlsxBtn.disabled = true;
+      consolExportXlsxBtn.disabled = true;
+      try {
+        const bytes = await generateConsolidatorXlsx(groups, schoolDisplayName);
+        const blob = new Blob([bytes as BlobPart], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const tag = [filters.schoolYear, filters.term, filters.level].filter(Boolean).join('-') || 'all';
+        a.href = url;
+        a.download = `ECR-Consolidator-${tag}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showStatus(
+          `Downloaded Consolidator workbook (${groups.length} subject sheet${groups.length === 1 ? '' : 's'}).`,
+          'success'
+        );
+      } catch (err) {
+        showStatus(err instanceof Error ? err.message : 'Failed to generate .xlsx workbook.', 'error');
+      } finally {
+        exportXlsxBtn.disabled = false;
+        consolExportXlsxBtn.disabled = false;
+      }
+    }
+
+    exportXlsxBtn.addEventListener('click', () => {
+      void handleExportConsolidatorXlsx();
+    });
+    consolExportXlsxBtn.addEventListener('click', () => {
+      void handleExportConsolidatorXlsx();
+    });
+
+    function renderView(): void {
+      syncCascadingFilters();
+      const filtered = filterSubmissions(allRows, filters);
+      const sorted = sortSubmissions(filtered, sortState);
+      currentFilteredSorted = sorted;
+
+      // Update preset & layout button states
+      for (const btn of presetGroup.querySelectorAll<HTMLButtonElement>('button[data-preset]')) {
+        btn.setAttribute('aria-pressed', btn.dataset.preset === activePreset ? 'true' : 'false');
+      }
+      layoutTableBtn.setAttribute('aria-pressed', layoutMode === 'table' ? 'true' : 'false');
+      layoutCardsBtn.setAttribute('aria-pressed', layoutMode === 'cards' ? 'true' : 'false');
+      layoutConsolBtn.setAttribute('aria-pressed', layoutMode === 'consolidator' ? 'true' : 'false');
+
+      reportToolbar.hidden = layoutMode === 'consolidator';
+
+      const showMfControl = layoutMode === 'table' && (activePreset === 'exam' || activePreset === 'grades');
+      mfWrap.hidden = !showMfControl;
+      mfCheckbox.checked = showMfBreakdown;
+
+      mobileSortBar.hidden = layoutMode !== 'cards';
+      if (MOBILE_SORT_OPTIONS.some((o) => o.key === sortState.key)) {
+        mobileSortSelect.value = sortState.key;
+      }
+      mobileSortDirBtn.textContent = sortState.dir === 'asc' ? '↑ Asc' : '↓ Desc';
+
+      // Update KPIs dynamically
+      const k = computeCoordinatorKpis(sorted);
+      ckpiCount.textContent = String(k.submissionsCount);
+      ckpiCountSub.textContent = `${k.uniqueSections} sec · ${k.uniqueTeachers} tchr`;
+
+      ckpiLearners.textContent = String(k.examTotAll);
+      ckpiLearnersSub.textContent = `${k.examTotM} M / ${k.examTotF} F`;
+
+      ckpiMps.textContent = k.avgMps !== null ? `${(k.avgMps * 100).toFixed(1)}%` : '—';
+      ckpiMpsSub.textContent = k.avgMean !== null ? `Mean: ${k.avgMean.toFixed(2)}` : 'No exam scores yet';
+
+      ckpiPassRate.textContent = k.passRate !== null ? `${(k.passRate * 100).toFixed(1)}%` : '—';
+      ckpiPassRateSub.textContent = `${k.passedTotal} Passed / ${k.failedTotal} Failed`;
+
+      ckpiAdvBench.textContent = k.advBenchExamPct !== null ? `${(k.advBenchExamPct * 100).toFixed(1)}%` : '—';
+      ckpiAdvBenchSub.textContent = `${k.advBenchExamTot} learner(s) ≥ 80%`;
+
+      ckpiFailed.textContent = String(k.failedTotal);
+      ckpiFailedSub.textContent =
+        k.failedTotal === 0 ? 'No failing grades' : 'Final grade < 75';
+
+      if (layoutMode === 'consolidator') {
+        const subjectCount = getEffectiveConsolidatorGroups(sorted).length;
+        tableMeta.textContent = `Consolidated ${sorted.length} section report(s) into ${subjectCount} subject sheet(s) · Edit notes below or export directly to Excel (.xlsx).`;
+        tableRegion.hidden = true;
+        cardsRegion.hidden = true;
+        consolRegion.hidden = false;
+        renderConsolidator(sorted);
+      } else if (layoutMode === 'table') {
+        tableMeta.textContent = `Showing ${sorted.length} of ${allRows.length} section report(s) · Tap any section for the full DepEd DATA view.`;
+        tableRegion.hidden = false;
+        cardsRegion.hidden = true;
+        consolRegion.hidden = true;
+        renderTable(sorted, k);
+      } else {
+        tableMeta.textContent = `Showing ${sorted.length} of ${allRows.length} section report(s) · Tap any section for the full DepEd DATA view.`;
+        tableRegion.hidden = true;
+        cardsRegion.hidden = false;
+        consolRegion.hidden = true;
+        renderCards(sorted);
       }
     }
 
     async function loadSchoolBranding(): Promise<void> {
       try {
         const portal = await fetchPortal();
+        schoolDisplayName = portal.settings.schoolName || schoolDisplayName;
         schoolSubtitle.textContent = `${portal.settings.schoolName} — Coordinator ECR Analytics`;
         const resolvedLogo = resolveApiAssetUrl(portal.settings.logoUrl);
         if (resolvedLogo) {
@@ -751,8 +3048,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       if (!coordToken) return;
       globalStatus.hidden = true;
       try {
-        const res = await fetchCoordinatorSubmissions(coordToken);
-        allRows = res.submissions.map(enrichSubmission);
+        const [subRes, noteRes] = await Promise.all([
+          fetchCoordinatorSubmissions(coordToken),
+          fetchCoordinatorNotes(coordToken).catch(() => ({ notes: [] as EcrSubjectNote[] })),
+        ]);
+        allRows = subRes.submissions.map(enrichSubmission);
+        allNotes = noteRes.notes ?? [];
+        draftNotesMap.clear();
         renderView();
       } catch (err) {
         showStatus(err instanceof Error ? err.message : 'Could not load ECR submissions.', 'error');

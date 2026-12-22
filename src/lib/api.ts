@@ -4,6 +4,7 @@ import type {
   CoordinatorAccount,
   EcrConfig,
   EcrSubmission,
+  EcrSubjectNote,
   LinkPreview,
   PortalPayload,
   Resource,
@@ -605,6 +606,41 @@ export async function fetchCoordinatorSubmissions(
   });
   if (!res.ok) throw new Error(await parseError(res));
   return (await res.json()) as { submissions: EcrSubmission[] };
+}
+
+export async function fetchCoordinatorNotes(
+  token: string
+): Promise<{ notes: EcrSubjectNote[] }> {
+  const res = await fetch(`${API_URL}/api/coordinator/notes`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { notes: EcrSubjectNote[] };
+}
+
+export async function saveCoordinatorNote(
+  token: string,
+  input: {
+    school_year: string;
+    term: 'TERM1' | 'TERM2' | 'TERM3';
+    subject: string;
+    notes: string;
+  }
+): Promise<{ ok: boolean; note: EcrSubjectNote }> {
+  const res = await fetch(`${API_URL}/api/coordinator/notes`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { ok: boolean; note: EcrSubjectNote };
 }
 
 export function formatFileSize(bytes: number | null): string {
