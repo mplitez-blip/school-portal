@@ -107,6 +107,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             >
               <span id="coord-filter-toggle-label">Filters</span>
             </button>
+            <button id="coord-open-setup-btn" type="button" class="btn btn-secondary btn-sm">Quick Filter</button>
             <button id="coord-reset-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset</button>
             <button id="coord-refresh-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
             <button id="coord-export-csv-btn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
@@ -222,9 +223,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </div>
 
           <div class="coord-layout-switch" role="group" aria-label="Display layout">
-            <button id="layout-table-btn" type="button" class="seg-btn" aria-pressed="true">Table</button>
+            <button id="layout-consolidator-btn" type="button" class="seg-btn" aria-pressed="true">Consolidator</button>
+            <button id="layout-table-btn" type="button" class="seg-btn" aria-pressed="false">Table</button>
             <button id="layout-cards-btn" type="button" class="seg-btn" aria-pressed="false">Cards</button>
-            <button id="layout-consolidator-btn" type="button" class="seg-btn" aria-pressed="false">Consolidator</button>
           </div>
         </div>
 
@@ -310,6 +311,65 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     </div>
 
     <div id="detail-dialog-body" class="detail-dialog-body"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Post-Sign-In Quick Filter Setup -->
+  <dialog id="coord-setup-dialog" class="detail-dialog setup-dialog" closedby="any" aria-labelledby="setup-dialog-title">
+    <div class="detail-dialog-head">
+      <div class="detail-dialog-heading-wrap">
+        <h1 id="setup-dialog-title" class="detail-dialog-title">Select Report Scope</h1>
+        <p class="detail-dialog-sub">Pick your School Year, Term, Grade Level, and Subject to load your Consolidator view.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary btn-sm detail-close-btn" aria-label="Close filter setup">
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <form id="coord-setup-form" class="detail-dialog-body setup-form">
+      <!-- 1. School Year -->
+      <div class="setup-group">
+        <label for="setup-sy" class="setup-label">1. School Year</label>
+        <select id="setup-sy" class="input setup-select"></select>
+      </div>
+
+      <!-- 2. Term (Radio Buttons) -->
+      <fieldset class="setup-fieldset">
+        <legend class="setup-label">2. Term</legend>
+        <div id="setup-term-radios" class="setup-radio-row"></div>
+      </fieldset>
+
+      <!-- 3. Grade Level (JHS / SHS -> Submenu 7,8,9,10 or 11,12) -->
+      <fieldset class="setup-fieldset">
+        <legend class="setup-label">3. Grade Level</legend>
+        <div id="setup-level-radios" class="setup-radio-row"></div>
+        <div id="setup-grade-submenu" class="setup-submenu" hidden>
+          <span id="setup-grade-submenu-label" class="setup-sublabel">Specific Grade:</span>
+          <div id="setup-grade-radios" class="setup-radio-row"></div>
+        </div>
+      </fieldset>
+
+      <!-- 4. Subject Type (SHS Only, Radio Buttons) -->
+      <fieldset id="setup-type-fieldset" class="setup-fieldset" hidden>
+        <legend class="setup-label">4. Subject Type (SHS)</legend>
+        <div id="setup-type-radios" class="setup-radio-row"></div>
+      </fieldset>
+
+      <!-- 5. Subject (Default: All Subjects) -->
+      <div class="setup-group">
+        <label id="setup-subject-label" for="setup-subject" class="setup-label">4. Subject</label>
+        <select id="setup-subject" class="input setup-select"></select>
+      </div>
+
+      <div class="setup-footer">
+        <span id="setup-match-summary" class="setup-match-summary" aria-live="polite"></span>
+        <div class="setup-footer-btns">
+          <button id="setup-show-all-btn" type="button" class="btn btn-secondary btn-sm">Show All</button>
+          <button id="setup-apply-btn" type="submit" class="btn btn-primary btn-sm" autofocus>Apply Filters</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <style is:global>
@@ -1544,6 +1604,154 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       font-size: 0.82rem;
     }
 
+    /* Post-Sign-In Quick Filter Setup Modal */
+    .setup-dialog {
+      width: min(94vw, 600px);
+    }
+
+    .setup-form {
+      gap: 0.9rem;
+    }
+
+    .setup-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .setup-fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .setup-label {
+      display: block;
+      padding: 0;
+      margin-bottom: 0.1rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #17375d;
+    }
+
+    .setup-select {
+      min-block-size: 42px;
+      padding: 0.45rem 0.7rem;
+      font-size: max(1rem, 0.92rem);
+    }
+
+    .setup-radio-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .setup-radio-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-block-size: 40px;
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .setup-radio-pill input {
+      position: absolute;
+      opacity: 0;
+      inline-size: 1px;
+      block-size: 1px;
+      pointer-events: none;
+    }
+
+    .setup-radio-pill:hover {
+      border-color: var(--accent);
+      background: #f0f9ff;
+    }
+
+    .setup-radio-pill:has(input:focus-visible) {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .setup-radio-pill:has(input:checked) {
+      background: #17375d;
+      border-color: #17375d;
+      color: #ffffff;
+    }
+
+    .setup-pill-cnt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 1.35rem;
+      padding: 0.05rem 0.38rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .setup-radio-pill:has(input:checked) .setup-pill-cnt {
+      background: rgb(255 255 255 / 0.22);
+      color: #ffffff;
+    }
+
+    .setup-submenu {
+      margin-top: 0.2rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .setup-sublabel {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .setup-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .setup-match-summary {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #0f4c75;
+    }
+
+    .setup-footer-btns {
+      display: flex;
+      gap: 0.5rem;
+      margin-inline-start: auto;
+    }
+
     @media print {
       .site-header,
       .coord-filter-card,
@@ -1612,6 +1820,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       countActiveFilters,
       enrichSubmission,
       escapeCsvCell,
+      estimateCurrentSchoolYear,
+      estimateCurrentTerm,
       filterSubmissions,
       fmtNum,
       fmtPct,
@@ -1661,6 +1871,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const fltSection = document.getElementById('flt-section') as HTMLSelectElement;
     const fltSearch = document.getElementById('flt-search') as HTMLInputElement;
 
+    const openSetupBtn = document.getElementById('coord-open-setup-btn') as HTMLButtonElement;
     const resetFiltersBtn = document.getElementById('coord-reset-filters-btn') as HTMLButtonElement;
     const refreshBtn = document.getElementById('coord-refresh-btn') as HTMLButtonElement;
     const exportCsvBtn = document.getElementById('coord-export-csv-btn') as HTMLButtonElement;
@@ -1708,6 +1919,23 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     const detailDialogSub = document.getElementById('detail-dialog-sub') as HTMLParagraphElement;
     const detailDialogBody = document.getElementById('detail-dialog-body') as HTMLDivElement;
 
+    const setupDialog = document.getElementById('coord-setup-dialog') as HTMLDialogElement;
+    const setupForm = document.getElementById('coord-setup-form') as HTMLFormElement;
+    const setupSy = document.getElementById('setup-sy') as HTMLSelectElement;
+    const setupTermRadios = document.getElementById('setup-term-radios') as HTMLDivElement;
+    const setupLevelRadios = document.getElementById('setup-level-radios') as HTMLDivElement;
+    const setupGradeSubmenu = document.getElementById('setup-grade-submenu') as HTMLDivElement;
+    const setupGradeSubmenuLabel = document.getElementById('setup-grade-submenu-label') as HTMLSpanElement;
+    const setupGradeRadios = document.getElementById('setup-grade-radios') as HTMLDivElement;
+    const setupTypeFieldset = document.getElementById('setup-type-fieldset') as HTMLFieldSetElement;
+    const setupTypeRadios = document.getElementById('setup-type-radios') as HTMLDivElement;
+    const setupSubjectLabel = document.getElementById('setup-subject-label') as HTMLLabelElement;
+    const setupSubject = document.getElementById('setup-subject') as HTMLSelectElement;
+    const setupMatchSummary = document.getElementById('setup-match-summary') as HTMLSpanElement;
+    const setupShowAllBtn = document.getElementById('setup-show-all-btn') as HTMLButtonElement;
+
+    const SETUP_SHOWN_SESSION_KEY = 'school_portal_coord_setup_shown';
+
     let coordToken: string | null = null;
     let schoolDisplayName = 'Biliran National Agricultural High School';
     let allRows: EnrichedSubmission[] = [];
@@ -1716,12 +1944,26 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     let currentFilteredSorted: EnrichedSubmission[] = [];
     let activeConsolSubjectKey = '__ALL__';
 
-    const mobileMq = window.matchMedia('(max-width: 767px)');
     let activePreset: TableViewPreset = 'overview';
     let showMfBreakdown = false;
-    let userPickedLayout = false;
-    let layoutMode: 'table' | 'cards' | 'consolidator' = mobileMq.matches ? 'cards' : 'table';
+    let layoutMode: 'consolidator' | 'table' | 'cards' = 'consolidator';
     let mobileFiltersOpen = false;
+
+    const setupDraft: {
+      schoolYear: string;
+      term: string;
+      level: '' | SchoolLevel;
+      gradeLabel: string;
+      subjectType: string;
+      subject: string;
+    } = {
+      schoolYear: '',
+      term: '',
+      level: '',
+      gradeLabel: '',
+      subjectType: '',
+      subject: '',
+    };
 
     const filters: CoordinatorFilterState = {
       schoolYear: '',
@@ -1748,31 +1990,308 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     mobileSortSelect.value = sortState.key;
 
     // Fallback light-dismiss for browsers without native <dialog closedby="any"> (Safari)
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const isOutside = (e: PointerEvent, dlg: HTMLDialogElement): boolean => {
-        const r = dlg.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      };
-      let pressedOutside = false;
-      detailDialog.addEventListener('pointerdown', (e) => {
-        pressedOutside = isOutside(e, detailDialog);
-      });
-      detailDialog.addEventListener('pointerup', (e) => {
-        if (pressedOutside && isOutside(e, detailDialog)) {
-          detailDialog.close();
-        }
+    function attachDialogLightDismissFallback(dlg: HTMLDialogElement): void {
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const isOutside = (e: PointerEvent): boolean => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (e) => {
+          pressedOutside = isOutside(e);
+        });
+        dlg.addEventListener('pointerup', (e) => {
+          if (pressedOutside && isOutside(e)) {
+            dlg.close();
+          }
+        });
+      }
+      dlg.addEventListener('close', () => {
+        dlg.returnValue = '';
       });
     }
 
-    detailDialog.addEventListener('close', () => {
-      detailDialog.returnValue = '';
+    attachDialogLightDismissFallback(detailDialog);
+    attachDialogLightDismissFallback(setupDialog);
+
+    function renderRadioPills(
+      container: HTMLElement,
+      name: string,
+      options: { value: string; label: string; count?: number }[],
+      selectedVal: string,
+      onChange: (val: string) => void
+    ): void {
+      container.replaceChildren();
+      for (const opt of options) {
+        const lbl = document.createElement('label');
+        lbl.className = 'setup-radio-pill';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = opt.value;
+        input.checked = opt.value === selectedVal;
+        input.addEventListener('change', () => {
+          if (input.checked) onChange(opt.value);
+        });
+        const txt = document.createElement('span');
+        txt.textContent = opt.label;
+        lbl.append(input, txt);
+        if (typeof opt.count === 'number') {
+          const cnt = document.createElement('span');
+          cnt.className = 'setup-pill-cnt';
+          cnt.textContent = String(opt.count);
+          lbl.appendChild(cnt);
+        }
+        container.appendChild(lbl);
+      }
+    }
+
+    function renderSetupModalState(): void {
+      const estSy = estimateCurrentSchoolYear();
+      const dataSys = uniqueSorted(allRows.map((r) => r.school_year)).reverse();
+      const syOptions = dataSys.includes(estSy) ? dataSys : [estSy, ...dataSys];
+
+      setupSy.replaceChildren();
+      const allSyOpt = document.createElement('option');
+      allSyOpt.value = '';
+      allSyOpt.textContent = 'All School Years';
+      setupSy.appendChild(allSyOpt);
+      for (const sy of syOptions) {
+        const o = document.createElement('option');
+        o.value = sy;
+        o.textContent = sy === estSy ? `${sy} (Current)` : sy;
+        setupSy.appendChild(o);
+      }
+      setupSy.value = setupDraft.schoolYear;
+
+      // Rows matching chosen SY (for Term counts)
+      const syRows = setupDraft.schoolYear
+        ? allRows.filter((r) => r.school_year === setupDraft.schoolYear)
+        : allRows;
+
+      // Term radio buttons
+      const termCounts = {
+        all: syRows.length,
+        TERM1: syRows.filter((r) => r.term === 'TERM1').length,
+        TERM2: syRows.filter((r) => r.term === 'TERM2').length,
+        TERM3: syRows.filter((r) => r.term === 'TERM3').length,
+      };
+      renderRadioPills(
+        setupTermRadios,
+        'setup_term',
+        [
+          { value: '', label: 'All Terms', count: termCounts.all },
+          { value: 'TERM1', label: 'TERM 1', count: termCounts.TERM1 },
+          { value: 'TERM2', label: 'TERM 2', count: termCounts.TERM2 },
+          { value: 'TERM3', label: 'TERM 3', count: termCounts.TERM3 },
+        ],
+        setupDraft.term,
+        (val) => {
+          setupDraft.term = val;
+          renderSetupModalState();
+        }
+      );
+
+      // Rows matching SY + Term
+      const termRows = setupDraft.term
+        ? syRows.filter((r) => r.term === setupDraft.term)
+        : syRows;
+
+      // Grade Level radio buttons: All Levels | JHS | SHS
+      renderRadioPills(
+        setupLevelRadios,
+        'setup_level',
+        [
+          { value: '', label: 'All Levels', count: termRows.length },
+          { value: 'JHS', label: 'JHS (7–10)', count: termRows.filter((r) => r.level === 'JHS').length },
+          { value: 'SHS', label: 'SHS (11–12)', count: termRows.filter((r) => r.level === 'SHS').length },
+        ],
+        setupDraft.level,
+        (val) => {
+          setupDraft.level = val as '' | SchoolLevel;
+          setupDraft.gradeLabel = '';
+          setupDraft.subjectType = '';
+          setupDraft.subject = '';
+          renderSetupModalState();
+        }
+      );
+
+      // Submenu: 7, 8, 9, 10 (JHS) or 11, 12 (SHS)
+      if (setupDraft.level === 'JHS' || setupDraft.level === 'SHS') {
+        const lvlRows = termRows.filter((r) => r.level === setupDraft.level);
+        const grades = setupDraft.level === 'JHS' ? [7, 8, 9, 10] : [11, 12];
+        setupGradeSubmenu.hidden = false;
+        setupGradeSubmenuLabel.textContent =
+          setupDraft.level === 'JHS' ? 'JHS Grade Level:' : 'SHS Grade Level:';
+        const gradeOpts = [
+          { value: '', label: `All ${setupDraft.level}`, count: lvlRows.length },
+          ...grades.map((g) => ({
+            value: `Grade ${g}`,
+            label: `Grade ${g}`,
+            count: lvlRows.filter((r) => r.gradeLabel === `Grade ${g}`).length,
+          })),
+        ];
+        if (!gradeOpts.some((o) => o.value === setupDraft.gradeLabel)) {
+          setupDraft.gradeLabel = '';
+        }
+        renderRadioPills(
+          setupGradeRadios,
+          'setup_grade',
+          gradeOpts,
+          setupDraft.gradeLabel,
+          (val) => {
+            setupDraft.gradeLabel = val;
+            setupDraft.subjectType = '';
+            setupDraft.subject = '';
+            renderSetupModalState();
+          }
+        );
+      } else {
+        setupGradeSubmenu.hidden = true;
+        setupDraft.gradeLabel = '';
+      }
+
+      // Slice after Level + Grade
+      const afterGradeRows = termRows.filter((r) => {
+        if (setupDraft.level && r.level !== setupDraft.level) return false;
+        if (setupDraft.gradeLabel && r.gradeLabel !== setupDraft.gradeLabel) return false;
+        return true;
+      });
+
+      // Subject Type (SHS Only, Radio Buttons)
+      if (setupDraft.level === 'SHS') {
+        setupTypeFieldset.hidden = false;
+        setupSubjectLabel.textContent = '5. Subject';
+        const foundTypes = uniqueSorted(afterGradeRows.map((r) => r.subject_type));
+        const typePool =
+          foundTypes.length > 0
+            ? foundTypes
+            : ['Core Subject', 'Applied Track Subject', 'Specialized Subject', 'Regular Academic Elective'];
+        if (setupDraft.subjectType && !typePool.includes(setupDraft.subjectType)) {
+          setupDraft.subjectType = '';
+        }
+        renderRadioPills(
+          setupTypeRadios,
+          'setup_subject_type',
+          [
+            { value: '', label: 'All Types', count: afterGradeRows.length },
+            ...typePool.map((t) => ({
+              value: t,
+              label: t,
+              count: afterGradeRows.filter((r) => r.subject_type === t).length,
+            })),
+          ],
+          setupDraft.subjectType,
+          (val) => {
+            setupDraft.subjectType = val;
+            setupDraft.subject = '';
+            renderSetupModalState();
+          }
+        );
+      } else {
+        setupTypeFieldset.hidden = true;
+        setupDraft.subjectType = '';
+        setupSubjectLabel.textContent = '4. Subject';
+      }
+
+      // Subject Dropdown (defaults to All Subjects)
+      const afterTypeRows =
+        setupDraft.level === 'SHS' && setupDraft.subjectType
+          ? afterGradeRows.filter((r) => r.subject_type === setupDraft.subjectType)
+          : afterGradeRows;
+
+      const subjects = uniqueSorted(afterTypeRows.map((r) => r.subject));
+      if (setupDraft.subject && !subjects.includes(setupDraft.subject)) {
+        setupDraft.subject = '';
+      }
+      setSelectOptions(setupSubject, 'All Subjects', subjects, setupDraft.subject);
+
+      // Live match preview
+      const matched = setupDraft.subject
+        ? afterTypeRows.filter((r) => r.subject === setupDraft.subject)
+        : afterTypeRows;
+      const subjCnt = new Set(matched.map((r) => `${r.school_year}|${r.term}|${r.subject}`)).size;
+      setupMatchSummary.textContent =
+        matched.length > 0
+          ? `${matched.length} section report(s) across ${subjCnt} subject(s) match`
+          : 'No submissions match this selection yet';
+    }
+
+    function openSetupModal(useEstimatedDefaults: boolean): void {
+      if (useEstimatedDefaults) {
+        const estSy = estimateCurrentSchoolYear();
+        const estTerm = estimateCurrentTerm();
+        const dataSys = uniqueSorted(allRows.map((r) => r.school_year)).reverse();
+        setupDraft.schoolYear = dataSys.includes(estSy) ? estSy : (dataSys[0] ?? estSy);
+        setupDraft.term = estTerm;
+        setupDraft.level = '';
+        setupDraft.gradeLabel = '';
+        setupDraft.subjectType = '';
+        setupDraft.subject = '';
+      } else {
+        setupDraft.schoolYear = filters.schoolYear;
+        setupDraft.term = filters.term;
+        setupDraft.level = filters.level;
+        setupDraft.gradeLabel = filters.gradeLabel;
+        setupDraft.subjectType = filters.subjectType;
+        setupDraft.subject = filters.subject;
+      }
+      renderSetupModalState();
+      if (!setupDialog.open) {
+        setupDialog.showModal();
+      }
+    }
+
+    setupSy.addEventListener('change', () => {
+      setupDraft.schoolYear = setupSy.value;
+      setupDraft.subject = '';
+      renderSetupModalState();
     });
 
-    mobileMq.addEventListener('change', (ev) => {
-      if (!userPickedLayout) {
-        layoutMode = ev.matches ? 'cards' : 'table';
-        renderView();
-      }
+    setupSubject.addEventListener('change', () => {
+      setupDraft.subject = setupSubject.value;
+      renderSetupModalState();
+    });
+
+    setupForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      filters.schoolYear = setupDraft.schoolYear;
+      filters.term = setupDraft.term;
+      filters.level = setupDraft.level;
+      filters.gradeLabel = setupDraft.gradeLabel;
+      filters.subjectType = setupDraft.level === 'SHS' ? setupDraft.subjectType : '';
+      filters.subject = setupDraft.subject;
+      filters.track = '';
+      filters.sectionName = '';
+      filters.search = '';
+      fltTerm.value = filters.term;
+      fltLevel.value = filters.level;
+      fltSearch.value = '';
+      try { window.sessionStorage.setItem(SETUP_SHOWN_SESSION_KEY, '1'); } catch {}
+      setupDialog.close();
+      renderView();
+    });
+
+    setupShowAllBtn.addEventListener('click', () => {
+      filters.schoolYear = '';
+      filters.term = '';
+      filters.level = '';
+      filters.track = '';
+      filters.subjectType = '';
+      filters.subject = '';
+      filters.gradeLabel = '';
+      filters.sectionName = '';
+      filters.search = '';
+      fltTerm.value = '';
+      fltLevel.value = '';
+      fltSearch.value = '';
+      try { window.sessionStorage.setItem(SETUP_SHOWN_SESSION_KEY, '1'); } catch {}
+      setupDialog.close();
+      renderView();
+    });
+
+    openSetupBtn.addEventListener('click', () => {
+      openSetupModal(false);
     });
 
     toggleFiltersBtn.addEventListener('click', () => {
@@ -1789,19 +2308,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     });
 
     layoutTableBtn.addEventListener('click', () => {
-      userPickedLayout = true;
       layoutMode = 'table';
       renderView();
     });
 
     layoutCardsBtn.addEventListener('click', () => {
-      userPickedLayout = true;
       layoutMode = 'cards';
       renderView();
     });
 
     layoutConsolBtn.addEventListener('click', () => {
-      userPickedLayout = true;
       layoutMode = 'consolidator';
       renderView();
     });
@@ -1891,10 +2407,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         filters.subjectType = '';
       }
 
+      const syPool = uniqueSorted([
+        ...allRows.map((r) => r.school_year),
+        ...(filters.schoolYear ? [filters.schoolYear] : []),
+      ]).reverse();
       filters.schoolYear = setSelectOptions(
         fltSy,
         'All School Years',
-        uniqueSorted(allRows.map((r) => r.school_year)).reverse(),
+        syPool,
         filters.schoolYear
       );
 
@@ -1917,10 +2437,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           afterTrack = baseSlice.filter((r) => r.track === filters.track);
         }
 
+        const typePool = uniqueSorted([
+          ...afterTrack.filter((r) => r.level === 'SHS').map((r) => r.subject_type),
+          ...(filters.subjectType ? [filters.subjectType] : []),
+        ]);
         filters.subjectType = setSelectOptions(
           fltType,
           'All Subject Types',
-          uniqueSorted(afterTrack.filter((r) => r.level === 'SHS').map((r) => r.subject_type)),
+          typePool,
           filters.subjectType
         );
         if (filters.subjectType) {
@@ -1938,10 +2462,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         ? afterTrack.filter((r) => r.subject === filters.subject)
         : afterTrack;
 
+      const defaultGradesForLevel =
+        filters.level === 'JHS'
+          ? ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10']
+          : filters.level === 'SHS'
+            ? ['Grade 11', 'Grade 12']
+            : [];
+      const gradePool = uniqueSorted([
+        ...defaultGradesForLevel,
+        ...afterSubject.map((r) => r.gradeLabel),
+        ...(filters.gradeLabel ? [filters.gradeLabel] : []),
+      ]);
       filters.gradeLabel = setSelectOptions(
         fltGrade,
         'All Grade Levels',
-        uniqueSorted(afterSubject.map((r) => r.gradeLabel)),
+        gradePool,
         filters.gradeLabel
       );
       const afterGrade = filters.gradeLabel
@@ -3138,6 +3673,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         loginForm.reset();
         setSignedIn(true, res.user);
         await loadSubmissions();
+        openSetupModal(true);
       } catch (err) {
         loginError.textContent = err instanceof Error ? err.message : 'Sign-in failed.';
         loginError.hidden = false;
@@ -3149,7 +3685,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     signOutBtn.addEventListener('click', () => {
       coordToken = null;
       allRows = [];
+      allNotes = [];
+      draftNotesMap.clear();
       clearCoordinatorToken();
+      try { window.sessionStorage.removeItem(SETUP_SHOWN_SESSION_KEY); } catch {}
       setSignedIn(false);
     });
 
@@ -3165,6 +3704,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         coordToken = saved;
         setSignedIn(true, session.user);
         await loadSubmissions();
+        let alreadyShown = false;
+        try { alreadyShown = window.sessionStorage.getItem(SETUP_SHOWN_SESSION_KEY) === '1'; } catch {}
+        if (!alreadyShown) {
+          openSetupModal(true);
+        }
       } else {
         clearCoordinatorToken();
         setSignedIn(false);

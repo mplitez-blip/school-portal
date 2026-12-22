@@ -648,3 +648,24 @@ export const MOBILE_SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'exam_tot_all', label: 'Exam Takers' },
   { key: 'teacher', label: 'Teacher (A–Z)' },
 ];
+
+/**
+ * Estimates the current DepEd School Year (June–May calendar).
+ * June–Dec of year Y -> "Y-(Y+1)"; Jan–May of year Y -> "(Y-1)-Y".
+ */
+export function estimateCurrentSchoolYear(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1; // 1..12
+  return m >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+}
+
+/**
+ * Estimates the current 3-Term period (June–March DepEd 3-Term calendar):
+ * TERM1: Jun–Sep (6..9), TERM2: Oct–Dec (10..12), TERM3: Jan–May (1..5).
+ */
+export function estimateCurrentTerm(now: Date = new Date()): 'TERM1' | 'TERM2' | 'TERM3' {
+  const m = now.getMonth() + 1;
+  if (m >= 6 && m <= 9) return 'TERM1';
+  if (m >= 10 && m <= 12) return 'TERM2';
+  return 'TERM3';
+}
