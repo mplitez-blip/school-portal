@@ -486,6 +486,20 @@ export async function deleteEcrSubmission(token: string, id: string): Promise<vo
   if (!res.ok) throw new Error(await parseError(res));
 }
 
+export async function deleteAllEcrSubmissions(
+  token: string
+): Promise<{ ok: boolean; deleted: number }> {
+  const res = await fetch(`${API_URL}/api/admin/ecr/submissions`, {
+    method: 'DELETE',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { ok: boolean; deleted: number };
+}
+
 // Admin: Provision & manage Coordinator accounts
 export async function fetchCoordinators(token: string): Promise<{ coordinators: CoordinatorAccount[] }> {
   const res = await fetch(`${API_URL}/api/admin/coordinators`, {

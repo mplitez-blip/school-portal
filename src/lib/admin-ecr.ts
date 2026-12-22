@@ -1,6 +1,7 @@
 import type { CoordinatorAccount, EcrSubmission } from '../shared';
 import {
   createCoordinator,
+  deleteAllEcrSubmissions,
   deleteCoordinator,
   deleteEcrSubmission,
   fetchCoordinators,
@@ -45,6 +46,7 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
   const searchInput = document.getElementById('ecr-filter-search') as HTMLInputElement | null;
   const refreshBtn = document.getElementById('ecr-refresh-btn') as HTMLButtonElement | null;
   const exportCsvBtn = document.getElementById('ecr-export-csv-btn') as HTMLButtonElement | null;
+  const deleteAllBtn = document.getElementById('ecr-delete-all-btn') as HTMLButtonElement | null;
   const listStatus = document.getElementById('ecr-list-status') as HTMLDivElement | null;
   const tableBody = document.getElementById('ecr-submissions-tbody') as HTMLTableSectionElement | null;
 
@@ -81,6 +83,7 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
 
   function renderRows(rows: EcrSubmission[]): void {
     currentRows = rows;
+    if (deleteAllBtn) deleteAllBtn.disabled = rows.length === 0;
     if (kpiCount) kpiCount.textContent = String(rows.length);
 
     let mpsSum = 0;
@@ -377,6 +380,32 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
 
   refreshBtn?.addEventListener('click', () => {
     void Promise.all([loadConfig(), loadSubmissions()]);
+  });
+
+  deleteAllBtn?.addEventListener('click', async () => {
+    const token = getToken();
+    if (!token) return;
+    const ok = window.confirm(
+      'Permanently delete ALL submitted term reports from the database?\n\nThis cannot be undone.'
+    );
+    if (!ok) return;
+    deleteAllBtn.disabled = true;
+    try {
+      const res = await deleteAllEcrSubmissions(token);
+      await loadSubmissions();
+      showMsg(
+        listStatus,
+        `Deleted ${res.deleted} submitted term report${res.deleted === 1 ? '' : 's'}.`,
+        'success'
+      );
+    } catch (err) {
+      showMsg(
+        listStatus,
+        err instanceof Error ? err.message : 'Could not delete submitted term reports.',
+        'error'
+      );
+      deleteAllBtn.disabled = currentRows.length === 0;
+    }
   });
 
   exportCsvBtn?.addEventListener('click', () => {

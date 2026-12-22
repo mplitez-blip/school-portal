@@ -1914,6 +1914,14 @@ app.get('/api/admin/ecr/submissions', async (c) => {
   });
 });
 
+// Admin: Delete ALL ECR submission records
+app.delete('/api/admin/ecr/submissions', async (c) => {
+  const countRow = await c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM ecr_submissions').first<{ cnt: number }>();
+  const deleted = Number(countRow?.cnt || 0);
+  await c.env.DB.prepare('DELETE FROM ecr_submissions').run();
+  return c.json({ ok: true, deleted });
+});
+
 // Admin: Delete an ECR submission record
 app.delete('/api/admin/ecr/submissions/:id', async (c) => {
   const id = c.req.param('id');
