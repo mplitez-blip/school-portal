@@ -374,7 +374,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
   <style is:global>
     .coord-container {
-      width: min(100% - 1.5rem, 1600px);
+      width: min(100% - 2rem, var(--max-width));
     }
 
     .coord-main {
@@ -1250,16 +1250,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     /* Responsive Breakpoints (Tablet & Phone) */
     @media (max-width: 767px) {
       .coord-container {
-        width: calc(100% - 1rem);
+        width: calc(100% - 0.5rem);
       }
 
       .coord-main {
-        padding-block: 0.85rem 2rem;
+        padding-block: 0.5rem 1.5rem;
       }
 
       .coord-filter-card,
       .coord-report-card {
-        padding: 0.85rem;
+        padding: 0.6rem;
+        border-radius: var(--radius-sm);
+      }
+
+      .consol-sheet-head,
+      .consol-sheet-body {
+        padding-inline: 0.6rem;
       }
 
       .coord-filter-sub {
