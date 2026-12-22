@@ -1,5 +1,5 @@
 import { sign, verify } from 'hono/jwt';
-import type { Env, JwtUserPayload } from './types';
+import type { CoordinatorJwtPayload, Env, JwtUserPayload } from './types';
 
 // Cloudflare Workers Web Crypto supports up to 100,000 PBKDF2 iterations.
 const PBKDF2_ITERATIONS = 100_000;
@@ -121,6 +121,48 @@ export async function verifyAdminToken(env: Env, token: string): Promise<JwtUser
         sub: verified.sub,
         username: verified.username,
         role: 'admin',
+        exp: verified.exp,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function createCoordinatorToken(
+  env: Env,
+  user: { id: string; username: string; displayName: string; role: 'coordinator' | 'admin' }
+): Promise<string> {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const payload: CoordinatorJwtPayload = {
+    sub: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role,
+    exp: nowSeconds + 60 * 60 * 24 * 7, // 7 days
+  };
+
+  return sign(payload, getJwtSecret(env), 'HS256');
+}
+
+export async function verifyCoordinatorToken(
+  env: Env,
+  token: string
+): Promise<CoordinatorJwtPayload | null> {
+  try {
+    const verified = await verify(token, getJwtSecret(env), 'HS256');
+    if (
+      typeof verified.sub === 'string' &&
+      typeof verified.username === 'string' &&
+      (verified.role === 'coordinator' || verified.role === 'admin') &&
+      typeof verified.exp === 'number'
+    ) {
+      return {
+        sub: verified.sub,
+        username: verified.username,
+        displayName: typeof verified.displayName === 'string' ? verified.displayName : verified.username,
+        role: verified.role,
         exp: verified.exp,
       };
     }

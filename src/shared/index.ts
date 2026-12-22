@@ -270,3 +270,31 @@ export const EcrSubmissionSchema = EcrSubmitInputSchema.omit({ submission_key: t
   updated_at: z.string(),
 });
 export type EcrSubmission = z.infer<typeof EcrSubmissionSchema>;
+
+// Coordinator account provisioning schemas
+export const CoordinatorAccountSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  displayName: z.string(),
+  role: z.literal('coordinator'),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type CoordinatorAccount = z.infer<typeof CoordinatorAccountSchema>;
+
+export const CreateCoordinatorInputSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username must be at least 3 characters.')
+    .max(48, 'Username must be 48 characters or fewer.')
+    .regex(/^[a-zA-Z0-9._-]+$/, 'Username may only contain letters, numbers, dots, underscores, and hyphens.'),
+  displayName: z.string().trim().max(80).optional().default(''),
+  password: z.string().min(6, 'Password must be at least 6 characters.').max(128),
+});
+export type CreateCoordinatorInput = z.infer<typeof CreateCoordinatorInputSchema>;
+
+export const ResetCoordinatorPasswordInputSchema = z.object({
+  password: z.string().min(6, 'Password must be at least 6 characters.').max(128),
+});
+export type ResetCoordinatorPasswordInput = z.infer<typeof ResetCoordinatorPasswordInputSchema>;

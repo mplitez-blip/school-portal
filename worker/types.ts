@@ -15,3 +15,12 @@ export interface JwtUserPayload {
   exp: number;
   [key: string]: unknown;
 }
+
+export interface CoordinatorJwtPayload {
+  sub: string;
+  username: string;
+  displayName: string;
+  role: 'coordinator' | 'admin';
+  exp: number;
+  [key: string]: unknown;
+}

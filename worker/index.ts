@@ -4,19 +4,28 @@ import { createMiddleware } from 'hono/factory';
 import {
   ChangePasswordInputSchema,
   CreateCategoryInputSchema,
+  CreateCoordinatorInputSchema,
   CreateLinkResourceInputSchema,
   CreateSubcategoryInputSchema,
   EcrSubmitInputSchema,
   LoginInputSchema,
   ReorderCategoriesInputSchema,
   ReorderSubcategoriesInputSchema,
+  ResetCoordinatorPasswordInputSchema,
   UpdateCategoryInputSchema,
   UpdateEcrConfigInputSchema,
   UpdateResourceInputSchema,
   UpdateSettingsInputSchema,
   UpdateSubcategoryInputSchema,
 } from '../src/shared';
-import { createAdminToken, hashPassword, verifyAdminToken, verifyPassword } from './auth';
+import {
+  createAdminToken,
+  createCoordinatorToken,
+  hashPassword,
+  verifyAdminToken,
+  verifyCoordinatorToken,
+  verifyPassword,
+} from './auth';
 import {
   allocateUniqueSlug,
   allocateUniqueTableSlug,
@@ -29,7 +38,7 @@ import {
   type UserRow,
 } from './db';
 import { fetchLinkPreviewMetadata } from './link-preview';
-import type { Env, JwtUserPayload } from './types';
+import type { CoordinatorJwtPayload, Env, JwtUserPayload } from './types';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
 const MAX_LOGO_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -43,6 +52,7 @@ const ALLOWED_LOGO_TYPES: Record<string, string> = {
 
 type AppVariables = {
   admin: JwtUserPayload;
+  coordinator: CoordinatorJwtPayload;
 };
 
 const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -625,7 +635,49 @@ app.post('/api/auth/login', async (c) => {
 
   const username = parsed.data.username.toLowerCase();
   const user = await c.env.DB.prepare(
-    'SELECT id, username, password_hash, role FROM users WHERE LOWER(username) = ?'
+    "SELECT id, username, password_hash, role FROM users WHERE LOWER(username) = ? AND role = 'admin'"
+  )
+    .bind(username)
+    .first<UserRow>();
+
+  if (!user || user.role !== 'admin') {
+    return c.json({ error: 'Incorrect username or password.' }, 401);
+  }
+
+  const valid = await verifyPassword(parsed.data.password, user.password_hash);
+  if (!valid) {
+    return c.json({ error: 'Incorrect username or password.' }, 401);
+  }
+
+  const token = await createAdminToken(c.env, {
+    id: user.id,
+    username: user.username,
+    role: 'admin',
+  });
+
+  return c.json({
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      role: user.role,
+    },
+  });
+});
+
+// Coordinator authentication (allows provisioned coordinators & admins)
+app.post('/api/coordinator/login', async (c) => {
+  await ensureDefaultAdmin(c.env);
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = LoginInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid login input.' }, 400);
+  }
+
+  const username = parsed.data.username.toLowerCase();
+  const user = await c.env.DB.prepare(
+    "SELECT id, username, display_name, password_hash, role FROM users WHERE LOWER(username) = ? AND role IN ('coordinator', 'admin')"
   )
     .bind(username)
     .first<UserRow>();
@@ -639,9 +691,11 @@ app.post('/api/auth/login', async (c) => {
     return c.json({ error: 'Incorrect username or password.' }, 401);
   }
 
-  const token = await createAdminToken(c.env, {
+  const displayName = (user.display_name || '').trim() || user.username;
+  const token = await createCoordinatorToken(c.env, {
     id: user.id,
     username: user.username,
+    displayName,
     role: user.role,
   });
 
@@ -650,8 +704,49 @@ app.post('/api/auth/login', async (c) => {
     user: {
       id: user.id,
       username: user.username,
+      displayName,
       role: user.role,
     },
+  });
+});
+
+const requireCoordinator = createMiddleware<{ Bindings: Env; Variables: AppVariables }>(
+  async (c, next) => {
+    const authHeader = c.req.header('Authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return c.json({ error: 'Coordinator sign-in required.' }, 401);
+    }
+    const token = authHeader.slice('Bearer '.length).trim();
+    const payload = await verifyCoordinatorToken(c.env, token);
+    if (!payload) {
+      return c.json({ error: 'Session expired. Please sign in again.' }, 401);
+    }
+    c.set('coordinator', payload);
+    await next();
+  }
+);
+
+app.use('/api/coordinator/me', requireCoordinator);
+app.use('/api/coordinator/submissions', requireCoordinator);
+
+app.get('/api/coordinator/me', (c) => {
+  const coord = c.get('coordinator');
+  return c.json({
+    user: {
+      id: coord.sub,
+      username: coord.username,
+      displayName: coord.displayName,
+      role: coord.role,
+    },
+  });
+});
+
+app.get('/api/coordinator/submissions', async (c) => {
+  const res = await c.env.DB.prepare(
+    'SELECT * FROM ecr_submissions ORDER BY school_year DESC, term ASC, grade_section ASC, subject ASC'
+  ).all();
+  return c.json({
+    submissions: res.results ?? [],
   });
 });
 
@@ -1762,6 +1857,106 @@ app.delete('/api/admin/ecr/submissions/:id', async (c) => {
     return c.json({ error: 'Submission record not found.' }, 404);
   }
   await c.env.DB.prepare('DELETE FROM ecr_submissions WHERE id = ?').bind(id).run();
+  return c.json({ ok: true });
+});
+
+// Admin: List provisioned Coordinator accounts
+app.get('/api/admin/coordinators', async (c) => {
+  const res = await c.env.DB.prepare(
+    "SELECT id, username, display_name, role, created_at, updated_at FROM users WHERE role = 'coordinator' ORDER BY LOWER(username) ASC"
+  ).all<UserRow>();
+
+  return c.json({
+    coordinators: (res.results ?? []).map((u) => ({
+      id: u.id,
+      username: u.username,
+      displayName: (u.display_name || '').trim(),
+      role: 'coordinator' as const,
+      createdAt: u.created_at || '',
+      updatedAt: u.updated_at || '',
+    })),
+  });
+});
+
+// Admin: Provision a new Coordinator account
+app.post('/api/admin/coordinators', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = CreateCoordinatorInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid coordinator details.' }, 400);
+  }
+
+  const usernameLower = parsed.data.username.toLowerCase();
+  const clash = await c.env.DB.prepare('SELECT id FROM users WHERE LOWER(username) = ?')
+    .bind(usernameLower)
+    .first<{ id: string }>();
+  if (clash) {
+    return c.json({ error: 'That username is already in use.' }, 409);
+  }
+
+  const id = `coord-${crypto.randomUUID()}`;
+  const passwordHash = await hashPassword(parsed.data.password);
+  const now = new Date().toISOString();
+  const displayName = parsed.data.displayName.trim();
+
+  await c.env.DB.prepare(
+    `INSERT INTO users (id, username, display_name, password_hash, role, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'coordinator', ?, ?)`
+  )
+    .bind(id, usernameLower, displayName, passwordHash, now, now)
+    .run();
+
+  return c.json(
+    {
+      coordinator: {
+        id,
+        username: usernameLower,
+        displayName,
+        role: 'coordinator' as const,
+        createdAt: now,
+        updatedAt: now,
+      },
+    },
+    201
+  );
+});
+
+// Admin: Reset a Coordinator account password
+app.patch('/api/admin/coordinators/:id/password', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  const parsed = ResetCoordinatorPasswordInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message || 'Invalid password.' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'coordinator'")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!existing) {
+    return c.json({ error: 'Coordinator account not found.' }, 404);
+  }
+
+  const nextHash = await hashPassword(parsed.data.password);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND role = 'coordinator'")
+    .bind(nextHash, now, id)
+    .run();
+
+  return c.json({ ok: true });
+});
+
+// Admin: Delete a Coordinator account
+app.delete('/api/admin/coordinators/:id', async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'coordinator'")
+    .bind(id)
+    .first<{ id: string }>();
+  if (!existing) {
+    return c.json({ error: 'Coordinator account not found.' }, 404);
+  }
+
+  await c.env.DB.prepare("DELETE FROM users WHERE id = ? AND role = 'coordinator'").bind(id).run();
   return c.json({ ok: true });
 });
 

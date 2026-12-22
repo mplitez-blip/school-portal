@@ -758,6 +758,47 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 </form>
               </section>
 
+              <section class="panel-card">
+                <h2>Coordinator Accounts</h2>
+                <p class="panel-subtitle">
+                  Provision read-only coordinator logins for <a id="coord-portal-link" href="/coordinator" target="_blank" rel="noopener">/coordinator</a>. Coordinators can filter, sort, and export ECR data without accessing Admin Settings.
+                </p>
+
+                <div id="coord-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+                <form id="coord-create-form" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; margin-bottom: 1rem;">
+                  <div class="field" style="margin-bottom: 0;">
+                    <label for="coord-username-input">Username <span aria-hidden="true">*</span></label>
+                    <input id="coord-username-input" type="text" class="input" minlength="3" maxlength="48" placeholder="e.g. math.coord" autocorrect="off" autocapitalize="none" spellcheck="false" required />
+                  </div>
+                  <div class="field" style="margin-bottom: 0;">
+                    <label for="coord-name-input">Name / Assignment</label>
+                    <input id="coord-name-input" type="text" class="input" maxlength="80" placeholder="e.g. Math Dept. Coordinator" />
+                  </div>
+                  <div class="field" style="margin-bottom: 0;">
+                    <label for="coord-password-input">Password <span aria-hidden="true">*</span></label>
+                    <input id="coord-password-input" type="password" class="input" minlength="6" maxlength="128" placeholder="Min 6 characters" required />
+                  </div>
+                  <button id="coord-create-btn" type="submit" class="btn btn-primary">
+                    + Add Coordinator
+                  </button>
+                </form>
+
+                <div style="overflow-x: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+                    <thead>
+                      <tr style="text-align: left; border-bottom: 2px solid var(--border, #e2e8f0);">
+                        <th style="padding: 0.5rem;">Username</th>
+                        <th style="padding: 0.5rem;">Name / Assignment</th>
+                        <th style="padding: 0.5rem;">Created</th>
+                        <th style="padding: 0.5rem;">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="coord-accounts-tbody"></tbody>
+                  </table>
+                </div>
+              </section>
+
               <section class="kpi-grid" aria-label="ECR submission summary">
                 <article class="kpi-card">
                   <span class="kpi-label">Submissions</span>

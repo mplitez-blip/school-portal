@@ -1,8 +1,12 @@
-import type { EcrSubmission } from '../shared';
+import type { CoordinatorAccount, EcrSubmission } from '../shared';
 import {
+  createCoordinator,
+  deleteCoordinator,
   deleteEcrSubmission,
+  fetchCoordinators,
   fetchEcrConfig,
   fetchEcrSubmissions,
+  resetCoordinatorPassword,
   updateEcrConfig,
 } from './api';
 
@@ -49,8 +53,21 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
   const kpiPass = document.getElementById('ecr-kpi-pass') as HTMLElement | null;
   const kpiFail = document.getElementById('ecr-kpi-fail') as HTMLElement | null;
 
+  const coordForm = document.getElementById('coord-create-form') as HTMLFormElement | null;
+  const coordUsernameInput = document.getElementById('coord-username-input') as HTMLInputElement | null;
+  const coordNameInput = document.getElementById('coord-name-input') as HTMLInputElement | null;
+  const coordPasswordInput = document.getElementById('coord-password-input') as HTMLInputElement | null;
+  const coordCreateBtn = document.getElementById('coord-create-btn') as HTMLButtonElement | null;
+  const coordStatus = document.getElementById('coord-status') as HTMLDivElement | null;
+  const coordTbody = document.getElementById('coord-accounts-tbody') as HTMLTableSectionElement | null;
+  const coordLinkEl = document.getElementById('coord-portal-link') as HTMLAnchorElement | null;
+
   if (endpointCode) {
     endpointCode.textContent = `${window.location.origin}/api/ecr/submit`;
+  }
+  if (coordLinkEl) {
+    coordLinkEl.href = '/coordinator';
+    coordLinkEl.textContent = `${window.location.origin}/coordinator`;
   }
 
   let currentRows: EcrSubmission[] = [];
@@ -174,6 +191,139 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
     }
   }
 
+  function renderCoordinators(list: CoordinatorAccount[]): void {
+    if (!coordTbody) return;
+    coordTbody.replaceChildren();
+    if (list.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.style.textAlign = 'center';
+      td.style.padding = '1rem';
+      td.style.color = 'var(--ink-muted, #64748b)';
+      td.textContent = 'No coordinator accounts provisioned yet.';
+      tr.appendChild(td);
+      coordTbody.appendChild(tr);
+      return;
+    }
+
+    for (const acc of list) {
+      const tr = document.createElement('tr');
+      tr.style.borderBottom = '1px solid var(--border, #e2e8f0)';
+
+      const tdUser = document.createElement('td');
+      tdUser.style.padding = '0.5rem';
+      const codeEl = document.createElement('code');
+      codeEl.textContent = acc.username;
+      tdUser.appendChild(codeEl);
+
+      const tdName = document.createElement('td');
+      tdName.style.padding = '0.5rem';
+      tdName.textContent = acc.displayName || '—';
+
+      const tdCreated = document.createElement('td');
+      tdCreated.style.padding = '0.5rem';
+      tdCreated.textContent = acc.createdAt ? new Date(acc.createdAt).toLocaleDateString() : '—';
+
+      const tdAct = document.createElement('td');
+      tdAct.style.padding = '0.5rem';
+      tdAct.style.display = 'flex';
+      tdAct.style.gap = '0.4rem';
+      tdAct.style.flexWrap = 'wrap';
+
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'btn btn-secondary btn-sm';
+      resetBtn.textContent = 'Reset Password';
+      resetBtn.addEventListener('click', async () => {
+        const token = getToken();
+        if (!token) return;
+        const nextPw = window.prompt(`Enter new password for "${acc.username}" (min 6 characters):`);
+        if (!nextPw) return;
+        if (nextPw.length < 6) {
+          showMsg(coordStatus, 'Password must be at least 6 characters.', 'error');
+          return;
+        }
+        resetBtn.disabled = true;
+        try {
+          await resetCoordinatorPassword(token, acc.id, nextPw);
+          showMsg(coordStatus, `Password updated for "${acc.username}".`, 'success');
+        } catch (err) {
+          showMsg(coordStatus, err instanceof Error ? err.message : 'Could not reset password.', 'error');
+        } finally {
+          resetBtn.disabled = false;
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'Remove';
+      delBtn.addEventListener('click', async () => {
+        const token = getToken();
+        if (!token) return;
+        if (!window.confirm(`Remove coordinator account "${acc.username}"?`)) return;
+        delBtn.disabled = true;
+        try {
+          await deleteCoordinator(token, acc.id);
+          await loadCoordinators();
+          showMsg(coordStatus, `Removed coordinator "${acc.username}".`, 'success');
+        } catch (err) {
+          showMsg(coordStatus, err instanceof Error ? err.message : 'Could not remove coordinator.', 'error');
+        } finally {
+          delBtn.disabled = false;
+        }
+      });
+
+      tdAct.append(resetBtn, delBtn);
+      tr.append(tdUser, tdName, tdCreated, tdAct);
+      coordTbody.appendChild(tr);
+    }
+  }
+
+  async function loadCoordinators(): Promise<void> {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const res = await fetchCoordinators(token);
+      renderCoordinators(res.coordinators);
+    } catch (err) {
+      showMsg(coordStatus, err instanceof Error ? err.message : 'Could not load coordinators.', 'error');
+    }
+  }
+
+  coordForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const token = getToken();
+    if (!token || !coordUsernameInput || !coordNameInput || !coordPasswordInput) return;
+    if (coordStatus) coordStatus.hidden = true;
+
+    const username = coordUsernameInput.value.trim();
+    const displayName = coordNameInput.value.trim();
+    const password = coordPasswordInput.value;
+
+    if (username.length < 3 || password.length < 6) {
+      showMsg(coordStatus, 'Username must be at least 3 chars and password at least 6 chars.', 'error');
+      return;
+    }
+
+    if (coordCreateBtn) coordCreateBtn.disabled = true;
+    try {
+      const res = await createCoordinator(token, { username, displayName, password });
+      coordForm.reset();
+      await loadCoordinators();
+      showMsg(
+        coordStatus,
+        `Provisioned coordinator "${res.coordinator.username}". Share /coordinator with their credentials.`,
+        'success'
+      );
+    } catch (err) {
+      showMsg(coordStatus, err instanceof Error ? err.message : 'Could not create coordinator.', 'error');
+    } finally {
+      if (coordCreateBtn) coordCreateBtn.disabled = false;
+    }
+  });
+
   genKeyBtn?.addEventListener('click', () => {
     if (keyInput) {
       keyInput.value = generateRandomKey();
@@ -269,7 +419,7 @@ export function initEcrAdminPanel(getToken: () => string | null): EcrAdminContro
 
   return {
     async refresh(): Promise<void> {
-      await Promise.all([loadConfig(), loadSubmissions()]);
+      await Promise.all([loadConfig(), loadSubmissions(), loadCoordinators()]);
     },
   };
 }

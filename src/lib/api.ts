@@ -1,6 +1,7 @@
 import type {
   AdminAnalytics,
   Category,
+  CoordinatorAccount,
   EcrConfig,
   EcrSubmission,
   LinkPreview,
@@ -482,6 +483,128 @@ export async function deleteEcrSubmission(token: string, id: string): Promise<vo
     },
   });
   if (!res.ok) throw new Error(await parseError(res));
+}
+
+// Admin: Provision & manage Coordinator accounts
+export async function fetchCoordinators(token: string): Promise<{ coordinators: CoordinatorAccount[] }> {
+  const res = await fetch(`${API_URL}/api/admin/coordinators`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { coordinators: CoordinatorAccount[] };
+}
+
+export async function createCoordinator(
+  token: string,
+  input: { username: string; displayName: string; password: string }
+): Promise<{ coordinator: CoordinatorAccount }> {
+  const res = await fetch(`${API_URL}/api/admin/coordinators`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { coordinator: CoordinatorAccount };
+}
+
+export async function resetCoordinatorPassword(
+  token: string,
+  id: string,
+  password: string
+): Promise<void> {
+  const res = await fetch(`${API_URL}/api/admin/coordinators/${encodeURIComponent(id)}/password`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function deleteCoordinator(token: string, id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/api/admin/coordinators/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+// Coordinator portal session & read-only data
+const COORD_TOKEN_STORAGE_KEY = 'school_portal_coordinator_token';
+
+export function getSavedCoordinatorToken(): string | null {
+  try {
+    return window.localStorage.getItem(COORD_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveCoordinatorToken(token: string): void {
+  try {
+    window.localStorage.setItem(COORD_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearCoordinatorToken(): void {
+  try {
+    window.localStorage.removeItem(COORD_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function coordinatorLogin(
+  username: string,
+  password: string
+): Promise<{ token: string; user: { id: string; username: string; displayName: string; role: string } }> {
+  const res = await fetch(`${API_URL}/api/coordinator/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as {
+    token: string;
+    user: { id: string; username: string; displayName: string; role: string };
+  };
+}
+
+export async function verifyCoordinatorSession(
+  token: string
+): Promise<{ user: { id: string; username: string; displayName: string; role: string } } | null> {
+  const res = await fetch(`${API_URL}/api/coordinator/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as {
+    user: { id: string; username: string; displayName: string; role: string };
+  };
+}
+
+export async function fetchCoordinatorSubmissions(
+  token: string
+): Promise<{ submissions: EcrSubmission[] }> {
+  const res = await fetch(`${API_URL}/api/coordinator/submissions`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as { submissions: EcrSubmission[] };
 }
 
 export function formatFileSize(bytes: number | null): string {

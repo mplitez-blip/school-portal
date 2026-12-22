@@ -1,0 +1,874 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Coordinator ECR Dashboard | School Portal">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container coord-container header-inner">
+      <div class="brand">
+        <div id="coord-brand-icon-wrap" class="brand-icon" aria-hidden="true">
+          <svg id="coord-default-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18" />
+            <path d="m19 9-5 5-4-4-3 3" />
+          </svg>
+          <img id="coord-logo-img" class="brand-logo" width="48" height="48" alt="" decoding="async" hidden />
+        </div>
+        <div>
+          <h1 id="main-content" tabindex="-1" class="brand-title">Coordinator ECR Dashboard</h1>
+          <p id="coord-school-subtitle" class="brand-tagline">View, filter, and analyze submitted E-Class Record term reports</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="Coordinator">
+        <span id="coord-user-badge" class="coord-user-pill" hidden></span>
+        <a href="/" class="btn btn-ghost-light">Teacher Portal</a>
+        <button id="coord-sign-out-btn" type="button" class="btn btn-ghost-light" hidden>Sign Out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container coord-container" style="padding-block: 1.5rem 2.5rem; flex: 1;">
+    <!-- Coordinator Sign-In Card -->
+    <section id="coord-login-section" class="panel-card" style="max-inline-size: 480px; margin-inline: auto;">
+      <h2 id="coord-login-heading">Coordinator Sign In</h2>
+      <p class="panel-subtitle">
+        Sign in with the username and password provisioned by your school administrator.
+      </p>
+
+      <div id="coord-login-error" class="status-msg status-error" role="alert" hidden></div>
+
+      <form id="coord-login-form" aria-labelledby="coord-login-heading" method="POST">
+        <div class="field">
+          <label for="coord-login-username">Username <span aria-hidden="true">*</span></label>
+          <input
+            id="coord-login-username"
+            name="username"
+            type="text"
+            class="input"
+            autocomplete="username"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="coord-login-password">Password <span aria-hidden="true">*</span></label>
+          <div class="password-row">
+            <input
+              id="coord-login-password"
+              name="password"
+              type="password"
+              class="input"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              id="coord-toggle-pw"
+              type="button"
+              class="btn btn-secondary"
+              aria-pressed="false"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <button id="coord-login-submit" type="submit" class="btn btn-primary" style="width: 100%;">
+          Sign In
+        </button>
+      </form>
+    </section>
+
+    <!-- Authenticated Coordinator Workspace -->
+    <div id="coord-dashboard-section" hidden>
+      <div id="coord-global-status" class="status-msg" role="status" aria-live="polite" hidden></div>
+
+      <!-- Assignment Filters Bar -->
+      <section class="panel-card coord-filter-card" aria-label="Filter submissions by assignment">
+        <div class="coord-filter-top">
+          <div>
+            <h2 style="margin: 0 0 0.2rem; font-size: 1.05rem;">Assignment Filters</h2>
+            <p class="panel-subtitle" style="margin: 0;">
+              KPIs and the detailed table update automatically as you filter.
+            </p>
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button id="coord-reset-filters-btn" type="button" class="btn btn-secondary btn-sm">Reset Filters</button>
+            <button id="coord-refresh-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
+            <button id="coord-export-csv-btn" type="button" class="btn btn-primary btn-sm">Export Filtered CSV</button>
+          </div>
+        </div>
+
+        <div class="coord-filter-grid">
+          <div class="coord-field">
+            <label for="flt-sy">School Year</label>
+            <select id="flt-sy" class="input"><option value="">All School Years</option></select>
+          </div>
+
+          <div class="coord-field">
+            <label for="flt-term">Term</label>
+            <select id="flt-term" class="input">
+              <option value="">All Terms</option>
+              <option value="TERM1">TERM 1</option>
+              <option value="TERM2">TERM 2</option>
+              <option value="TERM3">TERM 3</option>
+            </select>
+          </div>
+
+          <div class="coord-field">
+            <label for="flt-level">Level (JHS / SHS)</label>
+            <select id="flt-level" class="input">
+              <option value="">All Levels</option>
+              <option value="JHS">Junior High School (JHS)</option>
+              <option value="SHS">Senior High School (SHS)</option>
+            </select>
+          </div>
+
+          <div id="flt-track-wrap" class="coord-field">
+            <label for="flt-track">Track</label>
+            <select id="flt-track" class="input"><option value="">All Tracks</option></select>
+          </div>
+
+          <div id="flt-type-wrap" class="coord-field">
+            <label for="flt-type">Subject Type</label>
+            <select id="flt-type" class="input"><option value="">All Subject Types</option></select>
+          </div>
+
+          <div class="coord-field">
+            <label for="flt-subject">Subject</label>
+            <select id="flt-subject" class="input"><option value="">All Subjects</option></select>
+          </div>
+
+          <div class="coord-field">
+            <label for="flt-grade">Grade Level</label>
+            <select id="flt-grade" class="input"><option value="">All Grade Levels</option></select>
+          </div>
+
+          <div class="coord-field">
+            <label for="flt-section">Section</label>
+            <select id="flt-section" class="input"><option value="">All Sections</option></select>
+          </div>
+
+          <div class="coord-field coord-field-search">
+            <label for="flt-search">Quick Search</label>
+            <input id="flt-search" type="search" class="input" placeholder="Teacher, Dept. Head, Section, Subject…" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto-Adjusting KPI Strip -->
+      <section class="coord-kpi-grid" aria-label="Filtered KPI summary">
+        <article class="kpi-card">
+          <span class="kpi-label">Submitted Sections</span>
+          <strong id="ckpi-count" class="kpi-value">—</strong>
+          <span id="ckpi-count-sub" class="kpi-sub">Matching current filters</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Exam Takers</span>
+          <strong id="ckpi-learners" class="kpi-value">—</strong>
+          <span id="ckpi-learners-sub" class="kpi-sub">Male / Female</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Average Exam MPS</span>
+          <strong id="ckpi-mps" class="kpi-value">—</strong>
+          <span id="ckpi-mps-sub" class="kpi-sub">Mean score</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Passing Rate</span>
+          <strong id="ckpi-passrate" class="kpi-value">—</strong>
+          <span id="ckpi-passrate-sub" class="kpi-sub">Passed / Failed</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Advancing + Benchmarking</span>
+          <strong id="ckpi-advbench" class="kpi-value">—</strong>
+          <span id="ckpi-advbench-sub" class="kpi-sub">Term exam ≥ 80%</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Failed / Needs Intervention</span>
+          <strong id="ckpi-failed" class="kpi-value">—</strong>
+          <span id="ckpi-failed-sub" class="kpi-sub">Final grade &lt; 75</span>
+        </article>
+      </section>
+
+      <!-- Detailed Sortable Table (1 Row Per Section, All Data Visible) -->
+      <section class="panel-card" style="padding: 1rem;">
+        <div class="coord-table-header">
+          <div>
+            <h2 style="margin: 0; font-size: 1.05rem;">Detailed Section Report (1 Row per Section)</h2>
+            <p id="coord-table-meta" class="panel-subtitle" style="margin: 0.15rem 0 0;">
+              Click any column header to sort ascending or descending. Scroll horizontally to view all 54 metrics.
+            </p>
+          </div>
+        </div>
+
+        <div class="coord-table-wrap">
+          <table id="coord-detail-table" class="coord-table">
+            <thead>
+              <tr class="coord-group-row">
+                <th colspan="10" class="grp-meta">Section &amp; Assignment</th>
+                <th colspan="7" class="grp-stats">Term Exam Statistics</th>
+                <th colspan="15" class="grp-exam">Term Exam Proficiency Breakdown (M / F / Total)</th>
+                <th colspan="18" class="grp-grade">Final Grade Descriptors (M / F / Total)</th>
+                <th colspan="4" class="grp-outcome">Outcomes</th>
+              </tr>
+              <tr id="coord-col-headers" class="coord-col-row"></tr>
+            </thead>
+            <tbody id="coord-detail-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <style>
+    .coord-container {
+      width: min(100% - 1.5rem, 1600px);
+    }
+
+    .coord-user-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: rgb(255 255 255 / 0.16);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .coord-filter-card {
+      margin-bottom: 1rem;
+      padding: 1rem 1.15rem;
+    }
+
+    .coord-filter-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .coord-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 0.65rem 0.75rem;
+      align-items: end;
+    }
+
+    .coord-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .coord-field label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .coord-field .input {
+      padding: 0.45rem 0.6rem;
+      font-size: 0.88rem;
+    }
+
+    .coord-field-search {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 640px) {
+      .coord-field-search {
+        grid-column: span 1;
+      }
+    }
+
+    .coord-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .coord-table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+
+    .coord-table-wrap {
+      overflow: auto;
+      max-block-size: 68vh;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+    }
+
+    .coord-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .coord-table th,
+    .coord-table td {
+      padding: 0.42rem 0.55rem;
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .coord-group-row th {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-align: center;
+      padding: 0.4rem 0.6rem;
+    }
+
+    .grp-meta { background: #17375d; }
+    .grp-stats { background: #0f4c75; }
+    .grp-exam { background: #1d4ed8; }
+    .grp-grade { background: #4338ca; }
+    .grp-outcome { background: #15803d; }
+
+    .coord-col-row th {
+      position: sticky;
+      top: 29px;
+      z-index: 3;
+      background: #f8fafc;
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom: 2px solid #cbd5e1;
+      padding: 0;
+    }
+
+    .coord-sort-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.3rem;
+      width: 100%;
+      padding: 0.45rem 0.55rem;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .coord-sort-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .coord-sort-btn .sort-ind {
+      font-size: 0.7rem;
+      color: #64748b;
+    }
+
+    .coord-col-row th[aria-sort="ascending"] .sort-ind,
+    .coord-col-row th[aria-sort="descending"] .sort-ind {
+      color: #1d4ed8;
+    }
+
+    .coord-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    .coord-table tbody tr:hover td {
+      background: #eff6ff;
+    }
+
+    .coord-cell-num {
+      text-align: right;
+    }
+
+    .coord-cell-center {
+      text-align: center;
+    }
+
+    .coord-mps-strong {
+      font-weight: 700;
+      color: #0f4c75;
+    }
+
+    .coord-pass-good {
+      font-weight: 700;
+      color: #15803d;
+    }
+
+    .coord-pass-warn {
+      font-weight: 700;
+      color: #b45309;
+    }
+
+    .coord-pass-low {
+      font-weight: 700;
+      color: #b91c1c;
+    }
+  </style>
+
+  <script>
+    import {
+      clearCoordinatorToken,
+      coordinatorLogin,
+      fetchCoordinatorSubmissions,
+      fetchPortal,
+      getSavedCoordinatorToken,
+      resolveApiAssetUrl,
+      saveCoordinatorToken,
+      verifyCoordinatorSession,
+    } from '../lib/api';
+    import {
+      COORDINATOR_TABLE_COLUMNS,
+      computeCoordinatorKpis,
+      enrichSubmission,
+      escapeCsvCell,
+      filterSubmissions,
+      sortSubmissions,
+      uniqueSorted,
+      type CoordinatorFilterState,
+      type EnrichedSubmission,
+      type SchoolLevel,
+      type SortState,
+    } from '../lib/coordinator-dashboard';
+
+    const loginSection = document.getElementById('coord-login-section') as HTMLElement;
+    const dashboardSection = document.getElementById('coord-dashboard-section') as HTMLElement;
+    const loginForm = document.getElementById('coord-login-form') as HTMLFormElement;
+    const loginUsername = document.getElementById('coord-login-username') as HTMLInputElement;
+    const loginPassword = document.getElementById('coord-login-password') as HTMLInputElement;
+    const togglePwBtn = document.getElementById('coord-toggle-pw') as HTMLButtonElement;
+    const loginSubmitBtn = document.getElementById('coord-login-submit') as HTMLButtonElement;
+    const loginError = document.getElementById('coord-login-error') as HTMLDivElement;
+
+    const signOutBtn = document.getElementById('coord-sign-out-btn') as HTMLButtonElement;
+    const userBadge = document.getElementById('coord-user-badge') as HTMLSpanElement;
+    const schoolSubtitle = document.getElementById('coord-school-subtitle') as HTMLParagraphElement;
+    const logoImg = document.getElementById('coord-logo-img') as HTMLImageElement;
+    const defaultIcon = document.getElementById('coord-default-icon') as unknown as SVGElement;
+    const brandIconWrap = document.getElementById('coord-brand-icon-wrap') as HTMLDivElement;
+    const globalStatus = document.getElementById('coord-global-status') as HTMLDivElement;
+
+    const fltSy = document.getElementById('flt-sy') as HTMLSelectElement;
+    const fltTerm = document.getElementById('flt-term') as HTMLSelectElement;
+    const fltLevel = document.getElementById('flt-level') as HTMLSelectElement;
+    const fltTrackWrap = document.getElementById('flt-track-wrap') as HTMLDivElement;
+    const fltTrack = document.getElementById('flt-track') as HTMLSelectElement;
+    const fltTypeWrap = document.getElementById('flt-type-wrap') as HTMLDivElement;
+    const fltType = document.getElementById('flt-type') as HTMLSelectElement;
+    const fltSubject = document.getElementById('flt-subject') as HTMLSelectElement;
+    const fltGrade = document.getElementById('flt-grade') as HTMLSelectElement;
+    const fltSection = document.getElementById('flt-section') as HTMLSelectElement;
+    const fltSearch = document.getElementById('flt-search') as HTMLInputElement;
+
+    const resetFiltersBtn = document.getElementById('coord-reset-filters-btn') as HTMLButtonElement;
+    const refreshBtn = document.getElementById('coord-refresh-btn') as HTMLButtonElement;
+    const exportCsvBtn = document.getElementById('coord-export-csv-btn') as HTMLButtonElement;
+
+    const ckpiCount = document.getElementById('ckpi-count') as HTMLElement;
+    const ckpiCountSub = document.getElementById('ckpi-count-sub') as HTMLElement;
+    const ckpiLearners = document.getElementById('ckpi-learners') as HTMLElement;
+    const ckpiLearnersSub = document.getElementById('ckpi-learners-sub') as HTMLElement;
+    const ckpiMps = document.getElementById('ckpi-mps') as HTMLElement;
+    const ckpiMpsSub = document.getElementById('ckpi-mps-sub') as HTMLElement;
+    const ckpiPassRate = document.getElementById('ckpi-passrate') as HTMLElement;
+    const ckpiPassRateSub = document.getElementById('ckpi-passrate-sub') as HTMLElement;
+    const ckpiAdvBench = document.getElementById('ckpi-advbench') as HTMLElement;
+    const ckpiAdvBenchSub = document.getElementById('ckpi-advbench-sub') as HTMLElement;
+    const ckpiFailed = document.getElementById('ckpi-failed') as HTMLElement;
+    const ckpiFailedSub = document.getElementById('ckpi-failed-sub') as HTMLElement;
+
+    const colHeadersRow = document.getElementById('coord-col-headers') as HTMLTableRowElement;
+    const tbody = document.getElementById('coord-detail-tbody') as HTMLTableSectionElement;
+    const tableMeta = document.getElementById('coord-table-meta') as HTMLParagraphElement;
+
+    let coordToken: string | null = null;
+    let allRows: EnrichedSubmission[] = [];
+    let currentFilteredSorted: EnrichedSubmission[] = [];
+
+    const filters: CoordinatorFilterState = {
+      schoolYear: '',
+      term: '',
+      level: '',
+      track: '',
+      subjectType: '',
+      subject: '',
+      gradeLabel: '',
+      sectionName: '',
+      search: '',
+    };
+
+    let sortState: SortState = { key: 'updated_at', dir: 'desc' };
+
+    togglePwBtn.addEventListener('click', () => {
+      const shown = togglePwBtn.getAttribute('aria-pressed') === 'true';
+      togglePwBtn.setAttribute('aria-pressed', shown ? 'false' : 'true');
+      togglePwBtn.textContent = shown ? 'Show' : 'Hide';
+      loginPassword.type = shown ? 'password' : 'text';
+    });
+
+    function showStatus(msg: string, kind: 'success' | 'error'): void {
+      globalStatus.textContent = msg;
+      globalStatus.className = `status-msg ${kind === 'success' ? 'status-success' : 'status-error'}`;
+      globalStatus.hidden = false;
+    }
+
+    function setSelectOptions(sel: HTMLSelectElement, allLabel: string, options: string[], currentVal: string): string {
+      const nextVal = options.includes(currentVal) ? currentVal : '';
+      sel.replaceChildren();
+      const allOpt = document.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = allLabel;
+      sel.appendChild(allOpt);
+      for (const opt of options) {
+        const o = document.createElement('option');
+        o.value = opt;
+        o.textContent = opt;
+        sel.appendChild(o);
+      }
+      sel.value = nextVal;
+      return nextVal;
+    }
+
+    function syncCascadingFilters(): void {
+      // Show/hide Track & Subject Type based on JHS vs SHS
+      const isJhs = filters.level === 'JHS';
+      fltTrackWrap.hidden = isJhs;
+      fltTypeWrap.hidden = isJhs;
+      if (isJhs) {
+        filters.track = '';
+        filters.subjectType = '';
+      }
+
+      // 1) School Year options from all rows
+      filters.schoolYear = setSelectOptions(
+        fltSy,
+        'All School Years',
+        uniqueSorted(allRows.map((r) => r.school_year)).reverse(),
+        filters.schoolYear
+      );
+
+      // Base slice by SY + Term + Level
+      const baseSlice = allRows.filter((r) => {
+        if (filters.schoolYear && r.school_year !== filters.schoolYear) return false;
+        if (filters.term && r.term !== filters.term) return false;
+        if (filters.level && r.level !== filters.level) return false;
+        return true;
+      });
+
+      // 2) Track (SHS / All)
+      let afterTrack = baseSlice;
+      if (!isJhs) {
+        filters.track = setSelectOptions(
+          fltTrack,
+          'All Tracks',
+          uniqueSorted(baseSlice.filter((r) => r.level === 'SHS').map((r) => r.track)),
+          filters.track
+        );
+        if (filters.track) {
+          afterTrack = baseSlice.filter((r) => r.track === filters.track);
+        }
+
+        // 3) Subject Type (SHS / All)
+        filters.subjectType = setSelectOptions(
+          fltType,
+          'All Subject Types',
+          uniqueSorted(afterTrack.filter((r) => r.level === 'SHS').map((r) => r.subject_type)),
+          filters.subjectType
+        );
+        if (filters.subjectType) {
+          afterTrack = afterTrack.filter((r) => r.subject_type === filters.subjectType);
+        }
+      }
+
+      // 4) Subject
+      filters.subject = setSelectOptions(
+        fltSubject,
+        'All Subjects',
+        uniqueSorted(afterTrack.map((r) => r.subject)),
+        filters.subject
+      );
+      const afterSubject = filters.subject
+        ? afterTrack.filter((r) => r.subject === filters.subject)
+        : afterTrack;
+
+      // 5) Grade Level
+      filters.gradeLabel = setSelectOptions(
+        fltGrade,
+        'All Grade Levels',
+        uniqueSorted(afterSubject.map((r) => r.gradeLabel)),
+        filters.gradeLabel
+      );
+      const afterGrade = filters.gradeLabel
+        ? afterSubject.filter((r) => r.gradeLabel === filters.gradeLabel)
+        : afterSubject;
+
+      // 6) Section
+      filters.sectionName = setSelectOptions(
+        fltSection,
+        'All Sections',
+        uniqueSorted(afterGrade.map((r) => r.sectionName)),
+        filters.sectionName
+      );
+    }
+
+    function renderColumnHeaders(): void {
+      colHeadersRow.replaceChildren();
+      for (const col of COORDINATOR_TABLE_COLUMNS) {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        const isActive = sortState.key === col.key;
+        th.setAttribute('aria-sort', isActive ? (sortState.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'coord-sort-btn';
+        btn.dataset.sortKey = col.key;
+
+        const lbl = document.createElement('span');
+        lbl.textContent = col.label;
+        const ind = document.createElement('span');
+        ind.className = 'sort-ind';
+        ind.setAttribute('aria-hidden', 'true');
+        ind.textContent = isActive ? (sortState.dir === 'asc' ? '▲' : '▼') : '↕';
+
+        btn.append(lbl, ind);
+        btn.addEventListener('click', () => {
+          if (sortState.key === col.key) {
+            sortState = { key: col.key, dir: sortState.dir === 'asc' ? 'desc' : 'asc' };
+          } else {
+            sortState = { key: col.key, dir: 'asc' };
+          }
+          renderView();
+        });
+
+        th.appendChild(btn);
+        colHeadersRow.appendChild(th);
+      }
+    }
+
+    function renderView(): void {
+      syncCascadingFilters();
+      const filtered = filterSubmissions(allRows, filters);
+      const sorted = sortSubmissions(filtered, sortState);
+      currentFilteredSorted = sorted;
+
+      // Update KPIs dynamically
+      const k = computeCoordinatorKpis(sorted);
+      ckpiCount.textContent = String(k.submissionsCount);
+      ckpiCountSub.textContent = `${k.uniqueSections} section(s) · ${k.uniqueTeachers} teacher(s)`;
+
+      ckpiLearners.textContent = String(k.examTotAll);
+      ckpiLearnersSub.textContent = `${k.examTotM} Male / ${k.examTotF} Female`;
+
+      ckpiMps.textContent = k.avgMps !== null ? `${(k.avgMps * 100).toFixed(1)}%` : '—';
+      ckpiMpsSub.textContent = k.avgMean !== null ? `Avg Mean Score: ${k.avgMean.toFixed(2)}` : 'No exam scores yet';
+
+      ckpiPassRate.textContent = k.passRate !== null ? `${(k.passRate * 100).toFixed(1)}%` : '—';
+      ckpiPassRateSub.textContent = `${k.passedTotal} Passed / ${k.failedTotal} Failed`;
+
+      ckpiAdvBench.textContent = k.advBenchExamPct !== null ? `${(k.advBenchExamPct * 100).toFixed(1)}%` : '—';
+      ckpiAdvBenchSub.textContent = `${k.advBenchExamTot} learner(s) at ≥ 80%`;
+
+      ckpiFailed.textContent = String(k.failedTotal);
+      ckpiFailedSub.textContent =
+        k.failedTotal === 0 ? 'No failing grades in filter' : 'Developing + Emerging (< 75)';
+
+      // Update sortable column headers
+      renderColumnHeaders();
+
+      // Render detailed rows (1 row per section)
+      tbody.replaceChildren();
+      tableMeta.textContent = `Showing ${sorted.length} of ${allRows.length} submitted section report(s) · Click any column header to sort.`;
+
+      if (sorted.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = COORDINATOR_TABLE_COLUMNS.length;
+        td.style.textAlign = 'center';
+        td.style.padding = '1.5rem';
+        td.style.color = '#64748b';
+        td.textContent = 'No submissions match the selected filters.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      for (const row of sorted) {
+        const tr = document.createElement('tr');
+        for (const col of COORDINATOR_TABLE_COLUMNS) {
+          const td = document.createElement('td');
+          td.textContent = col.format(row);
+          if (col.align === 'right') td.classList.add('coord-cell-num');
+          if (col.align === 'center') td.classList.add('coord-cell-center');
+          if (col.key === 'exam_mps') td.classList.add('coord-mps-strong');
+          if (col.key === 'passRate' && row.passRate !== null) {
+            if (row.passRate >= 0.9) td.classList.add('coord-pass-good');
+            else if (row.passRate >= 0.75) td.classList.add('coord-pass-warn');
+            else td.classList.add('coord-pass-low');
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadSchoolBranding(): Promise<void> {
+      try {
+        const portal = await fetchPortal();
+        schoolSubtitle.textContent = `${portal.settings.schoolName} — Coordinator ECR Analytics`;
+        const resolvedLogo = resolveApiAssetUrl(portal.settings.logoUrl);
+        if (resolvedLogo) {
+          logoImg.src = resolvedLogo;
+          logoImg.hidden = false;
+          defaultIcon.style.display = 'none';
+          brandIconWrap.classList.add('has-logo');
+        }
+      } catch {
+        // Non-critical branding fallback
+      }
+    }
+
+    async function loadSubmissions(): Promise<void> {
+      if (!coordToken) return;
+      globalStatus.hidden = true;
+      try {
+        const res = await fetchCoordinatorSubmissions(coordToken);
+        allRows = res.submissions.map(enrichSubmission);
+        renderView();
+      } catch (err) {
+        showStatus(err instanceof Error ? err.message : 'Could not load ECR submissions.', 'error');
+      }
+    }
+
+    function setSignedIn(signedIn: boolean, user?: { username: string; displayName: string; role: string }): void {
+      loginSection.hidden = signedIn;
+      dashboardSection.hidden = !signedIn;
+      signOutBtn.hidden = !signedIn;
+      if (signedIn && user) {
+        userBadge.textContent = `${user.displayName || user.username} (${user.role})`;
+        userBadge.hidden = false;
+      } else {
+        userBadge.hidden = true;
+      }
+    }
+
+    // Wire filter change handlers
+    fltSy.addEventListener('change', () => { filters.schoolYear = fltSy.value; renderView(); });
+    fltTerm.addEventListener('change', () => { filters.term = fltTerm.value; renderView(); });
+    fltLevel.addEventListener('change', () => { filters.level = fltLevel.value as '' | SchoolLevel; renderView(); });
+    fltTrack.addEventListener('change', () => { filters.track = fltTrack.value; renderView(); });
+    fltType.addEventListener('change', () => { filters.subjectType = fltType.value; renderView(); });
+    fltSubject.addEventListener('change', () => { filters.subject = fltSubject.value; renderView(); });
+    fltGrade.addEventListener('change', () => { filters.gradeLabel = fltGrade.value; renderView(); });
+    fltSection.addEventListener('change', () => { filters.sectionName = fltSection.value; renderView(); });
+    fltSearch.addEventListener('input', () => { filters.search = fltSearch.value; renderView(); });
+
+    resetFiltersBtn.addEventListener('click', () => {
+      filters.schoolYear = '';
+      filters.term = '';
+      filters.level = '';
+      filters.track = '';
+      filters.subjectType = '';
+      filters.subject = '';
+      filters.gradeLabel = '';
+      filters.sectionName = '';
+      filters.search = '';
+      fltTerm.value = '';
+      fltLevel.value = '';
+      fltSearch.value = '';
+      renderView();
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      void loadSubmissions();
+    });
+
+    exportCsvBtn.addEventListener('click', () => {
+      if (currentFilteredSorted.length === 0) {
+        showStatus('No matching rows to export.', 'error');
+        return;
+      }
+      const headers = COORDINATOR_TABLE_COLUMNS.map((c) =>
+        c.group === 'exam' ? `Exam ${c.label}` : c.group === 'grade' ? `Grade ${c.label}` : c.label
+      );
+      const lines = [headers.map(escapeCsvCell).join(',')];
+      for (const r of currentFilteredSorted) {
+        lines.push(COORDINATOR_TABLE_COLUMNS.map((c) => escapeCsvCell(c.format(r))).join(','));
+      }
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `coordinator-ecr-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.hidden = true;
+      loginSubmitBtn.disabled = true;
+      try {
+        const res = await coordinatorLogin(loginUsername.value.trim(), loginPassword.value);
+        coordToken = res.token;
+        saveCoordinatorToken(res.token);
+        loginForm.reset();
+        setSignedIn(true, res.user);
+        await loadSubmissions();
+      } catch (err) {
+        loginError.textContent = err instanceof Error ? err.message : 'Sign-in failed.';
+        loginError.hidden = false;
+      } finally {
+        loginSubmitBtn.disabled = false;
+      }
+    });
+
+    signOutBtn.addEventListener('click', () => {
+      coordToken = null;
+      allRows = [];
+      clearCoordinatorToken();
+      setSignedIn(false);
+    });
+
+    async function bootstrap(): Promise<void> {
+      void loadSchoolBranding();
+      const saved = getSavedCoordinatorToken();
+      if (!saved) {
+        setSignedIn(false);
+        return;
+      }
+      const session = await verifyCoordinatorSession(saved).catch(() => null);
+      if (session) {
+        coordToken = saved;
+        setSignedIn(true, session.user);
+        await loadSubmissions();
+      } else {
+        clearCoordinatorToken();
+        setSignedIn(false);
+      }
+    }
+
+    void bootstrap();
+  </script>
+</BaseLayout>

@@ -146,8 +146,11 @@ export async function allocateUniqueSlug(
 export interface UserRow {
   id: string;
   username: string;
+  display_name?: string;
   password_hash: string;
-  role: 'admin';
+  role: 'admin' | 'coordinator';
+  created_at?: string;
+  updated_at?: string;
 }
 
 export function mapResourceRow(row: ResourceRow): Resource {
